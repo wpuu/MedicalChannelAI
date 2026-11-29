@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from copy import deepcopy
 import importlib
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ def collector_modules():
 
 class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_source_restriction_never_schedules_next_stage_or_second_request(self):
-        with collector_modules() as queue, patch.object(
+        with collector_modules() as queue, patch.object(queue, "CCGP_LOCAL_READBACK_DELAYS", ()), patch.object(
             queue, "_active_cycle_matches", return_value=True
         ), patch.object(queue, "_release_active_cycle_if_owned") as release, patch.object(
             queue, "_enqueue_stage", new_callable=AsyncMock
@@ -314,6 +315,109 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(fetch.call_count, 5)
                 self.assertEqual(push.await_count, 2 * (len(queue.STAGE_ORDER) - 1))
 
+    async def test_stale_failed_read_recovers_hospitals_and_verifies_publish(self):
+        from collections import deque
+        from contextlib import ExitStack
+        from datetime import datetime
+
+        day = "2026-11-29"
+        as_of = datetime.fromisoformat(f"{day}T00:27:29+00:00")
+        cycle = f"prod:{day}"
+        with collector_modules() as queue:
+            rt = queue.runtime
+            prior = {"snapshot_as_of": "2026-11-28T08:27:29+08:00", "opportunity_pool": []}
+            data = {rt.PUBLISHED_RUNTIME_SNAPSHOT_KEY: prior}
+            cache = MagicMock()
+            cache.get.side_effect = lambda k: deepcopy(data.get(k))
+            cache.set.side_effect = lambda k, v, _opts: data.__setitem__(k, deepcopy(v))
+            cache.delete.side_effect = lambda k: data.pop(k, None)
+            data[queue.ACTIVE_CYCLE_KEY] = {"cycle_id": cycle, "local_date": day}
+            stages = deque(["ccgp"])
+            consumed = []
+            local_reads = 0
+            sleep_calls = []
+
+            def fake_discovery(_cache, _state):
+                data[rt.CCGP_RECORDS_KEY] = []
+                data[rt.CCGP_EVENTS_KEY] = []
+                raise rt.CollectorStageBlocked("CCGP_UPSTREAM_ACCESS_RESTRICTED:SOURCE_RATE_LIMIT")
+
+            def isolate_cache_lag(original):
+                def read(c):
+                    nonlocal local_reads
+                    value = original(c)
+                    ccgp = value.get("stages", {}).get("ccgp", {})
+                    if ccgp.get("status") == "FAILED" and local_reads < 2:
+                        local_reads += 1
+                        ccgp["status"] = "RUNNING"
+                    return value
+                return read
+
+            async def sleep(delay):
+                self.assertEqual(data[rt.PUBLISHED_RUNTIME_SNAPSHOT_KEY], prior)
+                sleep_calls.append(delay)
+
+            async def enqueue(*, stage, cycle_as_of, cycle_id):
+                self.assertEqual(cycle_id, cycle)
+                self.assertEqual(cycle_as_of, as_of)
+                stages.append(stage)
+
+            def seed_hospitals(_cache, _state):
+                for k in (rt.TJMUGH_RECORDS_KEY, rt.TJNOTHOP_RECORDS_KEY,
+                          rt.TEDA_RECORDS_KEY, rt.TJFCH_RECORDS_KEY,
+                          rt.TJZYEFY_INTENT_RECORDS_KEY):
+                    data[k] = []
+                return {}
+
+            def acknowledge_persistence(request, timeout):
+                snapshot = json.loads(request.data)
+                obj = MagicMock()
+                response = obj.__enter__.return_value
+                response.status = 200
+                response.read.return_value = json.dumps({
+                    "ok": True, "snapshot_as_of": snapshot["snapshot_as_of"],
+                    "opportunity_pool_count": len(snapshot["opportunity_pool"]),
+                }).encode()
+                return obj
+
+            with ExitStack() as ctx:
+                for module in (rt, queue):
+                    ctx.enter_context(patch.object(module, "RuntimeCache", return_value=cache))
+                dt = ctx.enter_context(patch.object(queue, "datetime", wraps=datetime))
+                dt.now.return_value = as_of
+                ctx.enter_context(patch("asyncio.sleep", side_effect=sleep))
+                ctx.enter_context(patch.object(queue, "_enqueue_stage", side_effect=enqueue))
+                ctx.enter_context(patch.object(rt, "load_status", side_effect=isolate_cache_lag(rt.load_status)))
+                ccgp = ctx.enter_context(patch.object(rt, "_run_ccgp", side_effect=fake_discovery))
+                for m in ("_run_tjmugh", "_run_tjnothop", "_run_teda", "_run_tjfch", "_run_tjzyefy_intent"):
+                    ctx.enter_context(patch.object(rt, m, side_effect=seed_hospitals))
+                ctx.enter_context(patch.object(queue.incremental_runtime, "clear_incremental_pending"))
+                ctx.enter_context(patch.object(queue, "_start_intraday_chain_after_deep", new_callable=AsyncMock))
+                ctx.enter_context(patch.dict("os.environ", {"VERIFIED_SNAPSHOT_PUBLISH_TOKEN": "isolated-test-only-" * 3,
+                                                               "VERCEL_ENV": "production"}))
+                regional = ctx.enter_context(patch.object(rt, "_run_regional_market"))
+                publish = ctx.enter_context(patch.object(rt, "urlopen", side_effect=acknowledge_persistence))
+                while stages:
+                    stage = stages.popleft()
+                    consumed.append(stage)
+                    if stage != "publish":
+                        self.assertEqual(data[rt.PUBLISHED_RUNTIME_SNAPSHOT_KEY], prior)
+                    await queue.process_collector_payload({
+                        "schema_version": "0.1", "stage": stage, "cycle_as_of": as_of.isoformat(),
+                        "cycle_id": cycle,
+                    })
+                ccgp.assert_called_once()
+                publish.assert_called_once()
+                self.assertEqual(sleep_calls, [0.25, 0.75])
+                self.assertEqual(consumed, ["ccgp", *queue.STAGE_ORDER[queue.STAGE_ORDER.index("tjmugh"):]])
+                regional.assert_not_called()
+                state = data[rt.META_KEY]["stages"]
+                self.assertEqual(state["ccgp"]["status"], "SKIPPED")
+                self.assertEqual(state["ccgp"]["result"]["new_verified_record_count"], 0)
+                self.assertEqual(state["publish"]["status"], "COMPLETED")
+                self.assertTrue(state["publish"]["result"]["durable_snapshot_persisted"])
+                self.assertNotEqual(data[rt.PUBLISHED_RUNTIME_SNAPSHOT_KEY], prior)
+
     async def test_unavailable_ccgp_moves_to_independent_official_hospital(self):
         with collector_modules() as queue, patch.object(
             queue, "_active_cycle_matches", return_value=True
@@ -405,9 +509,9 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_source_restriction_retries_only_local_quarantine_not_upstream(self):
         with collector_modules() as queue, patch.object(
             queue, "_active_cycle_matches", return_value=True
-        ), patch.object(queue, "_release_active_cycle_if_owned") as release, patch.object(
-            queue, "_enqueue_stage", new_callable=AsyncMock
-        ) as enqueue, patch.object(
+        ), patch.object(queue.asyncio, "sleep", new_callable=AsyncMock) as sleep, patch.object(
+            queue, "_release_active_cycle_if_owned"
+        ) as release, patch.object(queue, "_enqueue_stage", new_callable=AsyncMock) as enqueue, patch.object(
             queue.runtime, "quarantine_unavailable_source", side_effect=[False, True]
         ) as quarantine, patch.object(
             queue.runtime, "run_stage", return_value=(
@@ -420,10 +524,30 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 "cycle_as_of": "2026-11-21T00:20:00+00:00",
             })
             self.assertEqual(quarantine.call_count, 2)
+            sleep.assert_awaited_once_with(0.25)
             run_stage.assert_called_once()
             release.assert_not_called()
             enqueue.assert_awaited_once()
             self.assertEqual(enqueue.await_args.kwargs["stage"], "tjmugh")
+
+    async def test_delayed_quarantine_does_not_mutate_a_superseded_cycle(self):
+        with collector_modules() as queue, patch.object(
+            queue, "_active_cycle_matches", side_effect=[True, False]
+        ), patch("asyncio.sleep", new_callable=AsyncMock), patch.object(
+            queue, "_release_active_cycle_if_owned"
+        ) as release, patch.object(queue, "_enqueue_stage", new_callable=AsyncMock) as enqueue, patch.object(
+            queue.runtime, "quarantine_unavailable_source", return_value=False
+        ) as quarantine, patch.object(queue.runtime, "run_stage", return_value=(
+            503, {"error": "CCGP_UPSTREAM_ACCESS_RESTRICTED:SOURCE_RATE_LIMIT"}
+        )) as run_stage:
+            await queue.process_collector_payload({
+                "schema_version": "0.1", "stage": "ccgp", "cycle_id": "test-cycle",
+                "cycle_as_of": "2026-11-29T00:27:29+00:00",
+            })
+            run_stage.assert_called_once()
+            quarantine.assert_called_once()
+            release.assert_not_called()
+            enqueue.assert_not_awaited()
 
     async def test_unconfirmed_rate_limit_never_reprobes_and_records_failure(self):
         for stage in ("ccgp", "event2"):
@@ -440,13 +564,16 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                     queue.runtime, "run_stage", return_value=(
                         503, {"error": "CCGP_UPSTREAM_ACCESS_RESTRICTED:SOURCE_RATE_LIMIT"}
                     )
-                ) as run_stage, patch("builtins.print") as log:
+                ) as run_stage, patch("builtins.print") as log, patch.object(
+                    queue.asyncio, "sleep", new_callable=AsyncMock
+                ) as sleep:
                     await queue.process_collector_payload({
                         "schema_version": "0.1", "stage": stage,
                         "cycle_id": "test-cycle",
                         "cycle_as_of": "2026-11-21T00:20:00+00:00",
                     })
-                    self.assertEqual(quarantine.call_count, 2)
+                    self.assertEqual(quarantine.call_count, 4)
+                    self.assertEqual([x.args[0] for x in sleep.await_args_list], [0.25, 0.75, 2.0])
                     run_stage.assert_called_once()
                     release.assert_called_once_with("test-cycle")
                     enqueue.assert_not_awaited()

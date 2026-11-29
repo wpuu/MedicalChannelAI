@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -45,6 +46,7 @@ STAGE_ORDER = runtime.STAGE_ORDER
 
 MESSAGE_RETENTION = timedelta(hours=24)
 NEXT_STAGE_DELAY_SECONDS = 2
+CCGP_LOCAL_READBACK_DELAYS = (0.25, 0.75, 2.0)
 
 
 def _parse_cycle_as_of(payload: dict[str, Any]) -> datetime | None:
@@ -459,10 +461,18 @@ async def process_collector_payload(payload: dict[str, Any]) -> None:
             stage=stage, local_date=local_date, error=error
         )
         if restricted_ccgp and not quarantined:
-            # Bounded local state recheck only. No extra upstream HTTP request.
-            quarantined = runtime.quarantine_unavailable_source(
-                stage=stage, local_date=local_date, error=error
-            )
+            # The audit read in the same delivery can observe FAILED after the
+            # immediate checks miss it. Let the local cache settle for at most
+            # three seconds; never rerun the restricted upstream stage.
+            for delay in CCGP_LOCAL_READBACK_DELAYS:
+                await asyncio.sleep(delay)
+                if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
+                    return
+                quarantined = runtime.quarantine_unavailable_source(
+                    stage=stage, local_date=local_date, error=error
+                )
+                if quarantined:
+                    break
         if quarantined:
             next_stage = (
                 "tjmugh" if stage == "ccgp" or stage.startswith("event")
