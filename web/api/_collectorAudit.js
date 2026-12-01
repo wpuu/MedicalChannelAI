@@ -71,6 +71,7 @@ export function buildCollectorAuditUpsertQuery() {
   ].join(' ')
   const mayApply = (column) => [
     "CASE WHEN public_collector_runs.status = 'COMPLETED'",
+    "OR (public_collector_runs.status = 'FAILED' AND EXCLUDED.status = 'RUNNING')",
     "OR (public_collector_runs.source_id = 'ccgp'",
     "AND public_collector_runs.status = 'FAILED'",
     "AND (public_collector_runs.summary->>'outcome' IN ('RECOVERY_QUEUED', 'RECOVERY_ENQUEUE_UNCONFIRMED')",

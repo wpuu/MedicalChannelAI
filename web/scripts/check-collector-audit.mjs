@@ -26,6 +26,12 @@ expect(good.new_verified_record_count === 0, 'AUDIT_ZERO_IS_FACT')
 expect(good.reported_at === valid.reported_at, 'AUDIT_REPORTED_AT_PRESERVED')
 const upsert = buildCollectorAuditUpsertQuery()
 expect(upsert.includes("public_collector_runs.status = 'COMPLETED'"), 'AUDIT_COMPLETED_IMMUTABLE')
+expect(upsert.includes("public_collector_runs.status = 'FAILED' AND EXCLUDED.status = 'RUNNING'"),
+  'AUDIT_FAILED_CANNOT_DOWNGRADE_TO_RUNNING')
+expect(upsert.split("public_collector_runs.status = 'FAILED' AND EXCLUDED.status = 'RUNNING'").length - 1 === 3,
+  'AUDIT_FAILED_GUARD_APPLIES_TO_ALL_MUTABLE_COLUMNS')
+expect(upsert.includes("WHEN COALESCE(") && upsert.includes("THEN EXCLUDED.summary"),
+  'AUDIT_NEWER_TERMINAL_EVENTS_STILL_APPLY')
 expect(upsert.includes("summary->>'reported_at'"), 'AUDIT_STALE_EVENT_ORDERING')
 expect(upsert.includes('EXCLUDED.summary'), 'AUDIT_NEWER_EVENT_APPLIED')
 expect(upsert.includes("public_collector_runs.source_id = 'ccgp'") &&
@@ -78,4 +84,13 @@ expect(!auditSource.includes('JSON.stringify(summary)'), 'AUDIT_SUMMARY_NOT_JSON
 const pyproject = await readFile(new URL('../pyproject.toml', import.meta.url), 'utf8')
 expect(pyproject.includes('"vercel==0.13.3"'), 'VERCEL_PYTHON_SDK_VERSION_PINNED')
 expect(pyproject.includes('"vercel-queue==0.11.2"'), 'VERCEL_QUEUE_SDK_VERSION_PINNED')
+const failedGuardFixture = await readFile(
+  new URL('../pipeline/tests/sql/test_collector_audit_failed_guard.sql', import.meta.url), 'utf8')
+for (const id of ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9']) {
+  expect(failedGuardFixture.includes('-- ' + id + ':'), 'AUDIT_FAILED_GUARD_FIXTURE_' + id)
+}
+expect(failedGuardFixture.includes('ON CONFLICT (id) DO UPDATE SET'),
+  'AUDIT_FAILED_GUARD_POSTGRES_UPSERT_FIXTURE')
+expect(failedGuardFixture.trimEnd().endsWith('ROLLBACK;'),
+  'AUDIT_FAILED_GUARD_TRANSACTION_ROLLBACK')
 console.log('Collector audit contracts: PASS')
