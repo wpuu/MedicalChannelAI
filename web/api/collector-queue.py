@@ -9,7 +9,10 @@ from collector_audit import emit_collector_audit
 
 from vercel.queue import Message, Topic, accept_and_handle, subscribe
 
-from collector_queue import process_collector_payload, STAGE_ORDER
+from collector_queue import (
+    process_collector_payload, STAGE_ORDER,
+    CCGP_LOCAL_RECOVERY_MODE, CCGP_LOCAL_RECOVERY_AUDIT_STAGE,
+)
 
 QUEUE_TOPIC = Topic[dict[str, object]]("medicalchannelai-refresh-v2")
 CONSUMER_GROUP = "api/collector-queue.py"
@@ -32,6 +35,10 @@ def _deep_delivery(payload: object) -> tuple[str, str, str, str] | None:
         business_date = instant.astimezone(ZoneInfo("Asia/Shanghai")).date().isoformat()
     except ValueError:
         return None
+    if payload.get("recovery_mode") == CCGP_LOCAL_RECOVERY_MODE:
+        if stage != "ccgp" or cycle_id != f"prod:{business_date}":
+            return None
+        stage = CCGP_LOCAL_RECOVERY_AUDIT_STAGE
     return cycle_id, cycle_as_of, stage, business_date
 
 

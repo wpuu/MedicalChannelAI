@@ -28,6 +28,13 @@ const upsert = buildCollectorAuditUpsertQuery()
 expect(upsert.includes("public_collector_runs.status = 'COMPLETED'"), 'AUDIT_COMPLETED_IMMUTABLE')
 expect(upsert.includes("summary->>'reported_at'"), 'AUDIT_STALE_EVENT_ORDERING')
 expect(upsert.includes('EXCLUDED.summary'), 'AUDIT_NEWER_EVENT_APPLIED')
+expect(upsert.includes("public_collector_runs.source_id = 'ccgp'") &&
+  upsert.includes("'RECOVERY_QUEUED', 'RECOVERY_ENQUEUE_UNCONFIRMED'"),
+  'AUDIT_ORIGINAL_CCGP_FAILURE_IMMUTABLE_DURING_RECOVERY')
+const recovery = validateCollectorAuditEvent({
+  ...valid, stage: 'ccgp_recovery', status: 'COMPLETED', outcome: 'LOCAL_RECOVERY_ISOLATED',
+})
+expect(recovery.id === valid.cycle_id + ':ccgp_recovery', 'AUDIT_LOCAL_RECOVERY_SEPARATE_ID')
 for (const invalid of [
   { ...valid, stage: 'invalid' }, { ...valid, status: 'SKIPPED' },
   { ...valid, reported_at: 'not-a-date' },

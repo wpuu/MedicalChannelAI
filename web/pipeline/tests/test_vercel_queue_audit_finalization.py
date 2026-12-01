@@ -90,6 +90,24 @@ class VercelQueueAuditFinalizationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(emit.call_count, 2)
             self.assertEqual(emit.call_args.kwargs["outcome"], "SKIPPED")
 
+    async def test_local_recovery_delivery_has_independent_audit_key(self):
+        with worker_module() as worker:
+            payload = {**self._payload(), "stage": "ccgp",
+                       "recovery_mode": worker.CCGP_LOCAL_RECOVERY_MODE,
+                       "restriction": "HTTP_429"}
+            process = AsyncMock(return_value={
+                "audit_status": "COMPLETED",
+                "audit_outcome": "LOCAL_RECOVERY_ISOLATED",
+                "audit_error_code": "SOURCE_UNAVAILABLE",
+            })
+            with patch.object(worker, "process_collector_payload", process), \
+                 patch.object(worker, "emit_collector_audit", return_value=True) as emit:
+                await worker.accept_and_handle(SimpleNamespace(payload=payload))
+            self.assertEqual([call.kwargs["stage"] for call in emit.call_args_list],
+                             ["ccgp_recovery", "ccgp_recovery"])
+            self.assertEqual(emit.call_args.kwargs["outcome"], "LOCAL_RECOVERY_ISOLATED")
+            process.assert_awaited_once_with(payload)
+
     async def test_final_state_uses_process_result_not_immediate_cache_readback(self):
         with worker_module() as worker:
             process = AsyncMock(return_value={

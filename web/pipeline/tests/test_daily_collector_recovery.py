@@ -772,6 +772,134 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["audit_outcome"], "STALE_CYCLE_IGNORED")
             run_stage.assert_not_called()
 
+    async def test_first_explicit_ccgp_restriction_schedules_one_local_recovery(self):
+        with collector_modules() as queue, patch.object(
+            queue, "_active_cycle_matches", return_value=True
+        ), patch.object(queue, "RuntimeCache", return_value=MagicMock()), patch.object(
+            queue.runtime, "load_status", return_value={}
+        ), patch.object(queue.runtime, "run_stage", return_value=(503, {
+            "error": "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429",
+            "attempt_count": 1,
+        })) as run, patch.object(
+            queue.runtime, "quarantine_unavailable_source", return_value=False
+        ), patch.object(queue.asyncio, "sleep", new_callable=AsyncMock), patch.object(
+            queue, "send", new_callable=AsyncMock
+        ) as send, patch.object(queue, "_release_active_cycle_if_owned") as release, patch.object(
+            queue, "_enqueue_stage", new_callable=AsyncMock
+        ) as hospital:
+            result = await queue.process_collector_payload({
+                "schema_version": "0.1", "stage": "ccgp",
+                "cycle_id": "prod:2026-11-29",
+                "cycle_as_of": "2026-11-29T00:27:29+00:00",
+            })
+            run.assert_called_once()
+            send.assert_awaited_once()
+            self.assertEqual(send.await_args.args[1]["recovery_mode"], queue.CCGP_LOCAL_RECOVERY_MODE)
+            self.assertEqual(send.await_args.args[1]["restriction"], "HTTP_429")
+            self.assertEqual(send.await_args.kwargs["delay"], 20)
+            self.assertTrue(send.await_args.kwargs["idempotency_key"].endswith(":ccgp-local-recovery-v1"))
+            self.assertEqual(result["audit_status"], "FAILED")
+            self.assertEqual(result["audit_outcome"], "RECOVERY_QUEUED")
+            self.assertEqual(result["audit_error_code"], "CCGP_HTTP_429")
+            release.assert_not_called()
+            hospital.assert_not_awaited()
+
+    async def test_local_recovery_isolates_and_resumes_without_any_upstream_probe(self):
+        from datetime import datetime
+        from copy import deepcopy
+        day = "2026-11-29"
+        as_of = "2026-11-29T00:27:29+00:00"
+        with collector_modules() as queue:
+            error = "CCGP_UPSTREAM_ACCESS_RESTRICTED:SOURCE_RATE_LIMIT"
+            state = {"local_date": day, "cycle_as_of": as_of, "stages": {
+                "ccgp": {"status": "FAILED", "attempt_count": 1, "error_message": error}
+            }}
+            cache = MagicMock()
+            def isolate(**kwargs):
+                self.assertEqual(kwargs["error"], error)
+                state["stages"]["ccgp"].update(
+                    status="SKIPPED", result={"source_status": "UNAVAILABLE"},
+                )
+                for i in range(1, 7):
+                    state["stages"][f"event{i}"] = {"status": "SKIPPED"}
+                return True
+            with patch.object(queue, "RuntimeCache", return_value=cache), patch.object(
+                queue, "_active_cycle_matches", return_value=True
+            ), patch.object(queue.runtime, "load_status", side_effect=lambda _cache: deepcopy(state)), patch.object(
+                queue.runtime, "quarantine_unavailable_source", side_effect=isolate
+            ) as quarantine, patch.object(queue.runtime, "run_stage") as upstream, patch.object(
+                queue, "_enqueue_stage", new_callable=AsyncMock
+            ) as next_stage, patch.object(queue, "_release_active_cycle_if_owned") as release:
+                payload = {"schema_version": "0.1", "stage": "ccgp", "cycle_id": f"prod:{day}",
+                           "cycle_as_of": as_of, "recovery_mode": queue.CCGP_LOCAL_RECOVERY_MODE,
+                           "restriction": "SOURCE_RATE_LIMIT"}
+                result = await queue.process_collector_payload(payload)
+                self.assertEqual(result["audit_outcome"], "LOCAL_RECOVERY_ISOLATED")
+                self.assertEqual(result["audit_new_verified_record_count"], 0)
+                self.assertEqual(next_stage.await_args.kwargs["stage"], "tjmugh")
+                quarantine.assert_called_once()
+                upstream.assert_not_called()
+                release.assert_not_called()
+                # Once the independent hospital has started, a duplicate
+                # recovery delivery must not enqueue it again.
+                state["stages"]["tjmugh"] = {"status": "RUNNING"}
+                result = await queue.process_collector_payload(payload)
+                self.assertEqual(next_stage.await_count, 1)
+                quarantine.assert_called_once()
+                upstream.assert_not_called()
+
+    async def test_local_recovery_exhaustion_and_unknown_restriction_fail_closed(self):
+        with collector_modules() as queue, patch.object(
+            queue, "_active_cycle_matches", return_value=True
+        ), patch.object(queue, "RuntimeCache", return_value=MagicMock()), patch.object(
+            queue.runtime, "load_status", return_value={}
+        ), patch.object(queue.runtime, "quarantine_unavailable_source") as quarantine, patch.object(
+            queue.runtime, "run_stage"
+        ) as upstream, patch.object(queue, "_enqueue_stage", new_callable=AsyncMock) as next_stage, patch.object(
+            queue.asyncio, "sleep", new_callable=AsyncMock
+        ) as sleep, patch.object(queue, "_release_active_cycle_if_owned") as release:
+            payload = {"schema_version": "0.1", "stage": "ccgp", "cycle_id": "prod:2026-11-29",
+                       "cycle_as_of": "2026-11-29T00:27:29+00:00",
+                       "recovery_mode": queue.CCGP_LOCAL_RECOVERY_MODE, "restriction": "HTTP_403"}
+            result = await queue.process_collector_payload(payload)
+            self.assertEqual(result["audit_status"], "FAILED")
+            self.assertEqual(result["audit_outcome"], "LOCAL_RECOVERY_UNCONFIRMED")
+            self.assertEqual([call.args[0] for call in sleep.await_args_list], [0.25, 0.75, 2.0])
+            release.assert_called_once_with("prod:2026-11-29")
+            with self.assertRaisesRegex(RuntimeError, "COLLECTOR_LOCAL_RECOVERY_PAYLOAD_REJECTED"):
+                await queue.process_collector_payload({**payload, "restriction": "PARSER_ERROR"})
+            quarantine.assert_not_called()
+            upstream.assert_not_called()
+            next_stage.assert_not_awaited()
+
+    async def test_original_ccgp_redelivery_uses_recovery_not_another_probe(self):
+        with collector_modules() as queue:
+            as_of = "2026-11-29T00:27:29+00:00"
+            state = {"local_date": "2026-11-29", "cycle_as_of": as_of, "stages": {
+                "ccgp": {"status": "FAILED", "attempt_count": 1,
+                         "error_message": "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_403"}
+            }}
+            with patch.object(queue, "_active_cycle_matches", return_value=True), patch.object(
+                queue, "RuntimeCache", return_value=MagicMock()
+            ), patch.object(queue.runtime, "load_status", return_value=state), patch.object(
+                queue.runtime, "run_stage"
+            ) as upstream, patch.object(queue, "send", new_callable=AsyncMock) as send:
+                payload = {"schema_version": "0.1", "stage": "ccgp",
+                           "cycle_id": "prod:2026-11-29", "cycle_as_of": as_of}
+                first = await queue.process_collector_payload(payload)
+                second = await queue.process_collector_payload(payload)
+                self.assertEqual(first["audit_status"], "FAILED")
+                self.assertEqual(second["audit_status"], "FAILED")
+                upstream.assert_not_called()
+                self.assertEqual(send.await_args_list[0].kwargs["idempotency_key"],
+                                 send.await_args_list[1].kwargs["idempotency_key"])
+                # Unknown in-flight prior outcome is not permission to refetch.
+                state["stages"]["ccgp"]["status"] = "RUNNING"
+                result = await queue.process_collector_payload(payload)
+                self.assertEqual(result["audit_outcome"], "PRIOR_ATTEMPT_UNCONFIRMED")
+                upstream.assert_not_called()
+                self.assertEqual(send.await_count, 2)
+
     def test_preview_cannot_use_production_snapshot_publisher(self):
         with collector_modules() as queue, patch.dict("os.environ", {"VERCEL_ENV": "preview"}), patch.object(
             queue.runtime, "urlopen"
