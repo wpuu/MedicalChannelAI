@@ -1742,6 +1742,7 @@ def run_stage(stage: str, *, now: datetime | None = None) -> tuple[int, dict[str
             "stage": stage,
             "local_date": state.get("local_date"),
             "completed_at": previous.get("completed_at"),
+            "attempt_count": int(previous.get("attempt_count") or 0),
             "result": previous.get("result"),
         }
 
@@ -1768,6 +1769,7 @@ def run_stage(stage: str, *, now: datetime | None = None) -> tuple[int, dict[str
                     "action": "SKIPPED_SOURCE_UNAVAILABLE",
                     "stage": stage,
                     "local_date": state.get("local_date"),
+                    "attempt_count": int(((state.get("stages") or {}).get(stage) or {}).get("attempt_count") or 0),
                     "result": unavailable,
                 }
             result = _run_regional_market(cache, state, stage)
@@ -1783,6 +1785,7 @@ def run_stage(stage: str, *, now: datetime | None = None) -> tuple[int, dict[str
             "local_date": state.get("local_date"),
             "error_code": getattr(exc, "code", type(exc).__name__),
             "error": str(exc)[:300],
+            "attempt_count": int(((state.get("stages") or {}).get(stage) or {}).get("attempt_count") or 0),
         }
 
     _mark_completed(cache, state, stage, result)
@@ -1790,5 +1793,6 @@ def run_stage(stage: str, *, now: datetime | None = None) -> tuple[int, dict[str
         "action": "COMPLETED",
         "stage": stage,
         "local_date": state.get("local_date"),
+        "attempt_count": int(((state.get("stages") or {}).get(stage) or {}).get("attempt_count") or 0),
         "result": result,
     }

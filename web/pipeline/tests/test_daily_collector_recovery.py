@@ -732,6 +732,46 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                     await trigger._enqueue_start("VERCEL_CRON")
                 send.assert_not_awaited()
 
+    async def test_stage_returns_terminal_audit_outcome_without_runtime_cache_readback(self):
+        with collector_modules() as queue, patch.object(
+            queue, "_active_cycle_matches", return_value=True
+        ), patch.object(
+            queue.runtime, "run_stage",
+            return_value=(200, {
+                "action": "SKIPPED_SOURCE_UNAVAILABLE",
+                "attempt_count": 1,
+                "result": {"new_verified_record_count": 0},
+            }),
+        ), patch.object(
+            queue, "_enqueue_stage", new_callable=AsyncMock
+        ) as enqueue:
+            result = await queue.process_collector_payload({
+                "schema_version": "0.1",
+                "stage": "teda",
+                "cycle_id": "prod:2026-12-01",
+                "cycle_as_of": "2026-12-01T00:27:29+00:00",
+            })
+            self.assertEqual(result["audit_status"], "COMPLETED")
+            self.assertEqual(result["audit_outcome"], "SKIPPED")
+            self.assertEqual(result["audit_error_code"], "SOURCE_UNAVAILABLE")
+            self.assertEqual(result["audit_attempt_count"], 1)
+            self.assertEqual(result["audit_new_verified_record_count"], 0)
+            self.assertEqual(enqueue.await_args.kwargs["stage"], "tjfch")
+
+    async def test_stale_delivery_returns_terminal_ignored_audit_outcome(self):
+        with collector_modules() as queue, patch.object(
+            queue, "_active_cycle_matches", return_value=False
+        ), patch.object(queue.runtime, "run_stage") as run_stage:
+            result = await queue.process_collector_payload({
+                "schema_version": "0.1",
+                "stage": "teda",
+                "cycle_id": "prod:2026-11-30",
+                "cycle_as_of": "2026-11-30T00:27:29+00:00",
+            })
+            self.assertEqual(result["audit_status"], "COMPLETED")
+            self.assertEqual(result["audit_outcome"], "STALE_CYCLE_IGNORED")
+            run_stage.assert_not_called()
+
     def test_preview_cannot_use_production_snapshot_publisher(self):
         with collector_modules() as queue, patch.dict("os.environ", {"VERCEL_ENV": "preview"}), patch.object(
             queue.runtime, "urlopen"

@@ -1,4 +1,4 @@
-import { validateCollectorAuditEvent } from '../api/_collectorAudit.js'
+import { validateCollectorAuditEvent, buildCollectorAuditUpsertQuery } from '../api/_collectorAudit.js'
 import snapshotHandler from '../api/public-snapshot.js'
 
 function expect(value, code) {
@@ -18,12 +18,19 @@ const valid = {
   stage: 'ccgp', status: 'FAILED', outcome: 'SOURCE_UNAVAILABLE',
   error_code: 'SOURCE_UNAVAILABLE', attempt_count: 1,
   new_verified_record_count: 0,
+  reported_at: '2026-12-01T00:29:30.000Z',
 }
 const good = validateCollectorAuditEvent(valid)
 expect(good.id === 'prod:2026-11-27:ccgp', 'AUDIT_STABLE_STAGE_ID')
 expect(good.new_verified_record_count === 0, 'AUDIT_ZERO_IS_FACT')
+expect(good.reported_at === valid.reported_at, 'AUDIT_REPORTED_AT_PRESERVED')
+const upsert = buildCollectorAuditUpsertQuery()
+expect(upsert.includes("public_collector_runs.status = 'COMPLETED'"), 'AUDIT_COMPLETED_IMMUTABLE')
+expect(upsert.includes("summary->>'reported_at'"), 'AUDIT_STALE_EVENT_ORDERING')
+expect(upsert.includes('EXCLUDED.summary'), 'AUDIT_NEWER_EVENT_APPLIED')
 for (const invalid of [
   { ...valid, stage: 'invalid' }, { ...valid, status: 'SKIPPED' },
+  { ...valid, reported_at: 'not-a-date' },
   { ...valid, cycle_id: 'prod:bad' }, { ...valid, outcome: 'https://secret.example/token' },
   { ...valid, error_code: 'bad token' }, { ...valid, new_verified_record_count: -1 },
   { ...valid, extra: 'x'.repeat(1600) },

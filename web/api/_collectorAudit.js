@@ -30,6 +30,12 @@ export function validateCollectorAuditEvent(raw) {
       !Number.isFinite(Date.parse(raw.cycle_as_of))) {
     throw new Error('COLLECTOR_AUDIT_CLOCK_INVALID')
   }
+  if (typeof raw.reported_at !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T/.test(raw.reported_at) ||
+      !/(?:Z|[+-]\d{2}:\d{2})$/.test(raw.reported_at) ||
+      !Number.isFinite(Date.parse(raw.reported_at))) {
+    throw new Error('COLLECTOR_AUDIT_REPORTED_AT_INVALID')
+  }
   if (!STAGES.has(raw.stage)) throw new Error('COLLECTOR_AUDIT_STAGE_INVALID')
   if (!STATUSES.has(raw.status)) throw new Error('COLLECTOR_AUDIT_STATUS_INVALID')
   if (typeof raw.outcome !== 'string' || !SAFE_CODE.test(raw.outcome)) {
@@ -52,14 +58,39 @@ export function validateCollectorAuditEvent(raw) {
     cycle_id: raw.cycle_id, cycle_as_of: raw.cycle_as_of,
     stage: raw.stage, status: raw.status,
     outcome: raw.outcome, error_code: errorCode,
+    reported_at: raw.reported_at,
     attempt_count: attempts, new_verified_record_count: verified,
   }
+}
+
+export function buildCollectorAuditUpsertQuery() {
+  const incomingIsNotOlder = [
+    "COALESCE(",
+    "(NULLIF(public_collector_runs.summary->>'reported_at', '')::timestamptz",
+    "<= (EXCLUDED.summary->>'reported_at')::timestamptz), TRUE)",
+  ].join(' ')
+  const mayApply = (column) => [
+    "CASE WHEN public_collector_runs.status = 'COMPLETED'",
+    "THEN public_collector_runs." + column,
+    "WHEN " + incomingIsNotOlder,
+    "THEN EXCLUDED." + column,
+    "ELSE public_collector_runs." + column + " END",
+  ].join(' ')
+  return [
+    'INSERT INTO public_collector_runs',
+    '(id, region_code, source_id, status, started_at, completed_at, summary)',
+    'VALUES ($1, $2, $3, $4, $5::timestamptz, $6::timestamptz, $7::jsonb)',
+    'ON CONFLICT (id) DO UPDATE SET',
+    'status = ' + mayApply('status') + ',',
+    'completed_at = ' + mayApply('completed_at') + ',',
+    'summary = ' + mayApply('summary'),
+    'RETURNING id, source_id, status',
+  ].join(' ')
 }
 
 export async function persistCollectorAuditEvent(event) {
   if (!privateDatabaseConfigured()) throw new Error('COLLECTOR_AUDIT_DATABASE_UNAVAILABLE')
   const sql = privateDb()
-  const now = new Date().toISOString()
   const summary = {
     cycle_id: event.cycle_id,
     cycle_as_of: event.cycle_as_of,
@@ -67,26 +98,12 @@ export async function persistCollectorAuditEvent(event) {
     error_code: event.error_code,
     attempt_count: event.attempt_count,
     new_verified_record_count: event.new_verified_record_count,
-    reported_at: now,
+    reported_at: event.reported_at,
   }
-  // Existing table. A completed stage is immutable to duplicate Queue delivery;
-  // FAILED -> RUNNING -> COMPLETED remains possible on a permitted retry.
-  const query = [
-    'INSERT INTO public_collector_runs',
-    '(id, region_code, source_id, status, started_at, completed_at, summary)',
-    'VALUES ($1, $2, $3, $4, $5::timestamptz, $6::timestamptz, $7::jsonb)',
-    'ON CONFLICT (id) DO UPDATE SET',
-    "status = CASE WHEN public_collector_runs.status = 'COMPLETED'",
-    'THEN public_collector_runs.status ELSE EXCLUDED.status END,',
-    "completed_at = CASE WHEN public_collector_runs.status = 'COMPLETED'",
-    'THEN public_collector_runs.completed_at ELSE EXCLUDED.completed_at END,',
-    "summary = CASE WHEN public_collector_runs.status = 'COMPLETED'",
-    'THEN public_collector_runs.summary ELSE EXCLUDED.summary END',
-    'RETURNING id, source_id, status',
-  ].join(' ')
+  const query = buildCollectorAuditUpsertQuery()
   const rows = await sql.unsafe(query, [
-    event.id, 'CN-MULTI', event.stage, event.status, now,
-    event.status === 'RUNNING' ? null : now, JSON.stringify(summary),
+    event.id, 'CN-MULTI', event.stage, event.status, event.reported_at,
+    event.status === 'RUNNING' ? null : event.reported_at, JSON.stringify(summary),
   ])
   if (!rows?.[0] || rows[0].id !== event.id) {
     throw new Error('COLLECTOR_AUDIT_WRITE_UNCONFIRMED')

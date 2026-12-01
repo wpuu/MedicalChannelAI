@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import json
 import os
+import time
+from datetime import datetime, timezone
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 # Reuses the existing authenticated publisher. No token in URLs or logs.
 AUDIT_URL = "https://medicalchannelai.vercel.app/api/public-snapshot"
-AUDIT_TIMEOUT_SECONDS = 3
+AUDIT_TIMEOUT_SECONDS = 5
+AUDIT_MAX_ATTEMPTS = 2
+AUDIT_RETRYABLE_HTTP_STATUSES = {408, 425, 429, 500, 502, 503, 504}
 
 
 def emit_collector_audit(
@@ -26,6 +31,7 @@ def emit_collector_audit(
         "cycle_as_of": cycle_as_of, "stage": stage,
         "status": status, "outcome": outcome,
         "error_code": error_code,
+        "reported_at": datetime.now(timezone.utc).isoformat(),
     }
     if attempt_count is not None:
         event["attempt_count"] = int(attempt_count)
@@ -41,12 +47,27 @@ def emit_collector_audit(
             "User-Agent": "MedicalChannelAI-CollectorAudit/0.1",
         },
     )
-    try:
-        with urlopen(request, timeout=AUDIT_TIMEOUT_SECONDS) as response:
-            status_code = int(getattr(response, "status", 0) or 0)
-            response.read(2048)
-        return status_code == 200
-    except Exception as exc:
-        # Never suppress a legitimate collector stage or expose credentials.
-        print(f"COLLECTOR_AUDIT_WRITE_FAILED:{stage}:{type(exc).__name__}", flush=True)
-        return False
+    for attempt in range(AUDIT_MAX_ATTEMPTS):
+        try:
+            with urlopen(request, timeout=AUDIT_TIMEOUT_SECONDS) as response:
+                status_code = int(getattr(response, "status", 0) or 0)
+                response.read(2048)
+            if status_code == 200:
+                return True
+            if status_code not in AUDIT_RETRYABLE_HTTP_STATUSES:
+                print(f"COLLECTOR_AUDIT_WRITE_FAILED:{stage}:HTTP_{status_code}", flush=True)
+                return False
+        except HTTPError as exc:
+            if exc.code not in AUDIT_RETRYABLE_HTTP_STATUSES:
+                print(f"COLLECTOR_AUDIT_WRITE_FAILED:{stage}:HTTP_{exc.code}", flush=True)
+                return False
+            if attempt + 1 >= AUDIT_MAX_ATTEMPTS:
+                print(f"COLLECTOR_AUDIT_WRITE_FAILED:{stage}:HTTP_{exc.code}", flush=True)
+                return False
+        except Exception as exc:
+            if attempt + 1 >= AUDIT_MAX_ATTEMPTS:
+                print(f"COLLECTOR_AUDIT_WRITE_FAILED:{stage}:{type(exc).__name__}", flush=True)
+                return False
+        if attempt + 1 < AUDIT_MAX_ATTEMPTS:
+            time.sleep(0.2)
+    return False
