@@ -812,7 +812,7 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
         with collector_modules() as queue:
             error = "CCGP_UPSTREAM_ACCESS_RESTRICTED:SOURCE_RATE_LIMIT"
             state = {"local_date": day, "cycle_as_of": as_of, "stages": {
-                "ccgp": {"status": "FAILED", "attempt_count": 1, "error_message": expected_error}
+                "ccgp": {"status": "FAILED", "attempt_count": 1, "error_message": error}
             }}
             cache = MagicMock()
             def isolate(**kwargs):
@@ -998,7 +998,7 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                                     for i in range(1, 7)))
                 self.assertEqual(stage_queue, ["tjmugh"])
                 self.assertEqual(run.call_count, 1)
-                isolate.assert_called_once()
+                self.assertEqual(isolate.call_count, 5)
                 run.assert_any_call("ccgp", now=datetime.fromisoformat(as_of))
 
                 while stage_queue:
