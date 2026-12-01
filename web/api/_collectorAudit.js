@@ -3,7 +3,7 @@ import { privateDatabaseConfigured, privateDb } from './_privateDb.js'
 // Kept behind the existing authenticated public-snapshot function to preserve
 // the spare serverless slot on Hobby; no new scheduler, table, or secret.
 const STAGES = new Set([
-  'trigger', 'ccgp', 'event1', 'event2', 'event3', 'event4',
+  'trigger', 'ccgp', 'ccgp_recovery', 'event1', 'event2', 'event3', 'event4',
   'event5', 'event6', 'tjmugh', 'tjnothop', 'teda', 'tjfch',
   'tjzyefy_intent', 'regional_bj', 'regional_bj_fallback',
   'regional_he', 'regional_he_fallback', 'regional_ln',
@@ -71,6 +71,11 @@ export function buildCollectorAuditUpsertQuery() {
   ].join(' ')
   const mayApply = (column) => [
     "CASE WHEN public_collector_runs.status = 'COMPLETED'",
+    "OR (public_collector_runs.source_id = 'ccgp'",
+    "AND public_collector_runs.status = 'FAILED'",
+    "AND (public_collector_runs.summary->>'outcome' IN ('RECOVERY_QUEUED', 'RECOVERY_ENQUEUE_UNCONFIRMED')",
+    "OR public_collector_runs.summary->>'error_code' IN ('CCGP_HTTP_403', 'CCGP_HTTP_429',",
+    "'CCGP_SOURCE_RATE_LIMIT', 'COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED')))",
     "THEN public_collector_runs." + column,
     "WHEN " + incomingIsNotOlder,
     "THEN EXCLUDED." + column,
