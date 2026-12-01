@@ -35,13 +35,6 @@ def _deep_delivery(payload: object) -> tuple[str, str, str, str] | None:
     return cycle_id, cycle_as_of, stage, business_date
 
 
-@subscribe(
-    topic=QUEUE_TOPIC,
-    consumer_group=CONSUMER_GROUP,
-    retry_after=150,
-    max_concurrency=1,
-    max_attempts=3,
-)
 def _safe_worker_error_code(error: Exception) -> str:
     value = str(getattr(error, "code", "") or "QUEUE_WORKER_ERROR").upper()
     if value and len(value) <= 64 and all(char.isalnum() or char == "_" for char in value):
@@ -79,6 +72,13 @@ def _finalize_audit(
         print(f"COLLECTOR_AUDIT_FINALIZE_UNCONFIRMED:{stage}", flush=True)
 
 
+@subscribe(
+    topic=QUEUE_TOPIC,
+    consumer_group=CONSUMER_GROUP,
+    retry_after=150,
+    max_concurrency=1,
+    max_attempts=3,
+)
 async def collector_worker(message: Message[dict[str, object]]) -> None:
     payload = message.payload
     if not isinstance(payload, dict):
