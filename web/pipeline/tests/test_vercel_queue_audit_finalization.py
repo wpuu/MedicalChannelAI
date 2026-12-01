@@ -29,6 +29,9 @@ def worker_module():
     fake_functions = ModuleType("vercel.functions")
     fake_functions.RuntimeCache = MagicMock()
     fake_queue = ModuleType("vercel.queue")
+    class DuplicateIdempotencyKeyError(Exception):
+        pass
+    fake_queue.DuplicateIdempotencyKeyError = DuplicateIdempotencyKeyError
     fake_queue.Message = _Generic
     fake_queue.Topic = _Topic
     registered = []
