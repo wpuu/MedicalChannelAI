@@ -29,7 +29,9 @@ expect(upsert.includes("public_collector_runs.status = 'COMPLETED'"), 'AUDIT_COM
 expect(upsert.includes("summary->>'reported_at'"), 'AUDIT_STALE_EVENT_ORDERING')
 expect(upsert.includes('EXCLUDED.summary'), 'AUDIT_NEWER_EVENT_APPLIED')
 expect(upsert.includes("public_collector_runs.source_id = 'ccgp'") &&
-  upsert.includes("'RECOVERY_QUEUED', 'RECOVERY_ENQUEUE_UNCONFIRMED'"),
+  upsert.includes("'RECOVERY_QUEUED', 'RECOVERY_ENQUEUE_UNCONFIRMED'") &&
+  upsert.includes("'COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED'") &&
+  upsert.includes("'CCGP_HTTP_429'"),
   'AUDIT_ORIGINAL_CCGP_FAILURE_IMMUTABLE_DURING_RECOVERY')
 const recovery = validateCollectorAuditEvent({
   ...valid, stage: 'ccgp_recovery', status: 'COMPLETED', outcome: 'LOCAL_RECOVERY_ISOLATED',

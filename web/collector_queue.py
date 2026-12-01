@@ -52,6 +52,10 @@ CCGP_LOCAL_RECOVERY_AUDIT_STAGE = "ccgp_recovery"
 CCGP_LOCAL_RECOVERY_DELAY_SECONDS = 20
 
 
+class CollectorLocalRecoveryEnqueueError(RuntimeError):
+    code = "COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED"
+
+
 def _parse_cycle_as_of(payload: dict[str, Any]) -> datetime | None:
     raw = str(payload.get("cycle_as_of") or payload.get("observed_at") or "").strip()
     if not raw:
@@ -483,12 +487,15 @@ async def _defer_ccgp_local_recovery(
         )
         outcome = "RECOVERY_QUEUED"
     except Exception as exc:
-        # Queue acceptance can be ambiguous. Do not retry the original upstream
-        # message and do not release a lease potentially owned by the recovery.
+        # Queue acceptance can be ambiguous. Raise so the existing Queue retry
+        # redelivers this original message; its retry reuses the same idempotency
+        # key and the preflight guard never probes the CCGP upstream again.
         print(f"COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED:{type(exc).__name__}", flush=True)
-        outcome = "RECOVERY_ENQUEUE_UNCONFIRMED"
+        raise CollectorLocalRecoveryEnqueueError(
+            "COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED"
+        ) from exc
     return _collector_audit_result(
-        status="FAILED", outcome=outcome, error_code=code,
+        status="FAILED", outcome="RECOVERY_QUEUED", error_code=code,
         response={"attempt_count": 1}, new_verified_record_count=0,
     )
 
@@ -561,7 +568,9 @@ async def _process_ccgp_local_recovery(
                 error_code="SOURCE_UNAVAILABLE", response={"attempt_count": 1},
                 new_verified_record_count=0,
             )
-    _release_active_cycle_if_owned(cycle_id)
+    # Keep the same-day mutation lease until its normal expiry. Releasing it
+    # could let another same-day trigger start a fresh CCGP probe after recovery
+    # failed to confirm local state. The next business date can replace the lease.
     return _collector_audit_result(
         status="FAILED", outcome="LOCAL_RECOVERY_UNCONFIRMED",
         error_code="COLLECTOR_LOCAL_RECOVERY_UNCONFIRMED",

@@ -865,7 +865,7 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["audit_status"], "FAILED")
             self.assertEqual(result["audit_outcome"], "LOCAL_RECOVERY_UNCONFIRMED")
             self.assertEqual([call.args[0] for call in sleep.await_args_list], [0.25, 0.75, 2.0])
-            release.assert_called_once_with("prod:2026-11-29")
+            release.assert_not_called()
             with self.assertRaisesRegex(RuntimeError, "COLLECTOR_LOCAL_RECOVERY_PAYLOAD_REJECTED"):
                 await queue.process_collector_payload({**payload, "restriction": "PARSER_ERROR"})
             quarantine.assert_not_called()
@@ -899,6 +899,183 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result["audit_outcome"], "PRIOR_ATTEMPT_UNCONFIRMED")
                 upstream.assert_not_called()
                 self.assertEqual(send.await_count, 2)
+
+    async def test_first_restriction_local_recovery_hospitals_and_publish_end_to_end(self):
+        from copy import deepcopy
+        from datetime import datetime
+
+        day = "2026-11-29"
+        as_of = "2026-11-29T00:27:29+00:00"
+        cycle_id = f"prod:{day}"
+        error = "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429"
+        state = {"local_date": day, "cycle_as_of": as_of, "stages": {}}
+        stage_queue = []
+        executed = []
+        published = {}
+        with collector_modules() as queue:
+            def run_stage(stage, *, now=None):
+                executed.append(stage)
+                if stage == "ccgp":
+                    self.assertEqual(len([item for item in executed if item == "ccgp"]), 1)
+                    state["stages"]["ccgp"] = {
+                        "status": "FAILED", "attempt_count": 1,
+                        "error_message": error,
+                    }
+                    return 503, {"error": error, "attempt_count": 1}
+                result = {"new_verified_record_count": 0}
+                if stage == "publish":
+                    result["durable_snapshot_persisted"] = True
+                    published["snapshot"] = {"cycle_id": cycle_id, **result}
+                state["stages"][stage] = {
+                    "status": "COMPLETED", "attempt_count": 1, "result": result,
+                }
+                return 200, {
+                    "action": "COMPLETED", "stage": stage,
+                    "attempt_count": 1, "result": result,
+                }
+
+            quarantine_calls = 0
+            def quarantine(*, stage, local_date, error as_error):
+                nonlocal quarantine_calls
+                quarantine_calls += 1
+                self.assertEqual(stage, "ccgp")
+                self.assertEqual(local_date, day)
+                self.assertEqual(error, as_error)
+                if quarantine_calls < 5:
+                    return False
+                state["stages"]["ccgp"].update({
+                    "status": "SKIPPED",
+                    "result": {"source_status": "UNAVAILABLE", "new_verified_record_count": 0},
+                })
+                for index in range(1, 7):
+                    state["stages"][f"event{index}"] = {"status": "SKIPPED"}
+                return True
+
+            async def enqueue_stage(*, stage, cycle_as_of, cycle_id):
+                self.assertEqual(cycle_id, cycle_id_expected)
+                self.assertEqual(cycle_as_of.isoformat(), as_of)
+                stage_queue.append(stage)
+                return f"synthetic-{stage}"
+
+            cycle_id_expected = cycle_id
+            with patch.object(queue, "RuntimeCache", return_value=MagicMock()), \
+                 patch.object(queue, "_active_cycle_matches", return_value=True), \
+                 patch.object(queue.runtime, "load_status", side_effect=lambda _cache: deepcopy(state)), \
+                 patch.object(queue.runtime, "run_stage", side_effect=run_stage) as run, \
+                 patch.object(queue.runtime, "quarantine_unavailable_source", side_effect=quarantine) as isolate, \
+                 patch.object(queue.asyncio, "sleep", new_callable=AsyncMock) as sleep, \
+                 patch.object(queue, "send", new_callable=AsyncMock) as send, \
+                 patch.object(queue, "_enqueue_stage", side_effect=enqueue_stage) as enqueue, \
+                 patch.object(queue.incremental_runtime, "clear_incremental_pending") as clear_pending, \
+                 patch.object(queue, "_start_intraday_chain_after_deep", new_callable=AsyncMock) as intraday, \
+                 patch.object(queue, "_release_active_cycle_if_owned") as release:
+                first = await queue.process_collector_payload({
+                    "schema_version": "0.1", "stage": "ccgp",
+                    "cycle_id": cycle_id, "cycle_as_of": as_of,
+                })
+                self.assertEqual(first["audit_status"], "FAILED")
+                self.assertEqual(first["audit_outcome"], "RECOVERY_QUEUED")
+                self.assertEqual(first["audit_error_code"], "CCGP_HTTP_429")
+                self.assertEqual(state["stages"]["ccgp"]["status"], "FAILED")
+                self.assertEqual(run.call_count, 1)
+                send.assert_awaited_once()
+                recovery_payload = send.await_args.args[1]
+                self.assertEqual(recovery_payload["recovery_mode"], queue.CCGP_LOCAL_RECOVERY_MODE)
+                self.assertEqual(send.await_args.kwargs["delay"], 20)
+                self.assertEqual(
+                    send.await_args.kwargs["idempotency_key"],
+                    f"{queue.QUEUE_TOPIC_NAME}:{cycle_id}:ccgp-local-recovery-v1",
+                )
+                self.assertEqual([call.args[0] for call in sleep.await_args_list], [0.25, 0.75, 2.0])
+
+                recovery = await queue.process_collector_payload(recovery_payload)
+                self.assertEqual(recovery["audit_status"], "COMPLETED")
+                self.assertEqual(recovery["audit_outcome"], "LOCAL_RECOVERY_ISOLATED")
+                self.assertEqual(state["stages"]["ccgp"]["status"], "SKIPPED")
+                self.assertEqual(state["stages"]["ccgp"]["attempt_count"], 1)
+                self.assertEqual(state["stages"]["ccgp"]["error_message"], error)
+                self.assertTrue(all(state["stages"][f"event{i}"]["status"] == "SKIPPED"
+                                    for i in range(1, 7)))
+                self.assertEqual(stage_queue, ["tjmugh"])
+                self.assertEqual(run.call_count, 1)
+                isolate.assert_called_once()
+                run.assert_any_call("ccgp", now=datetime.fromisoformat(as_of))
+
+                while stage_queue:
+                    stage = stage_queue.pop(0)
+                    result = await queue.process_collector_payload({
+                        "schema_version": "0.1", "stage": stage,
+                        "cycle_id": cycle_id, "cycle_as_of": as_of,
+                    })
+                    if stage == "publish":
+                        self.assertEqual(result["audit_status"], "COMPLETED")
+                        self.assertEqual(state["stages"]["publish"]["status"], "COMPLETED")
+
+                expected = ["ccgp", *queue.STAGE_ORDER[queue.STAGE_ORDER.index("tjmugh"):]]
+                self.assertEqual(executed, expected)
+                self.assertEqual(executed.count("ccgp"), 1)
+                self.assertEqual(
+                    ["tjmugh", "tjnothop", "teda", "tjfch", "tjzyefy_intent"],
+                    [stage for stage in executed if stage in {
+                        "tjmugh", "tjnothop", "teda", "tjfch", "tjzyefy_intent"
+                    }],
+                )
+                self.assertTrue(published["snapshot"]["durable_snapshot_persisted"])
+                self.assertTrue(state["stages"]["publish"]["result"]["durable_snapshot_persisted"])
+                clear_pending.assert_called_once()
+                intraday.assert_awaited_once()
+                release.assert_called_once_with(cycle_id)
+
+    async def test_local_recovery_is_rejected_after_business_date_changes(self):
+        with collector_modules() as queue, patch.object(
+            queue, "_active_cycle_matches", return_value=False
+        ), patch.object(queue.runtime, "quarantine_unavailable_source") as isolate, patch.object(
+            queue.runtime, "run_stage"
+        ) as upstream, patch.object(queue, "_enqueue_stage", new_callable=AsyncMock) as enqueue, patch.object(
+            queue, "_release_active_cycle_if_owned"
+        ) as release:
+            result = await queue.process_collector_payload({
+                "schema_version": "0.1", "stage": "ccgp",
+                "cycle_id": "prod:2026-11-29",
+                "cycle_as_of": "2026-11-29T00:27:29+00:00",
+                "recovery_mode": queue.CCGP_LOCAL_RECOVERY_MODE,
+                "restriction": "HTTP_429",
+            })
+            self.assertEqual(result["audit_status"], "FAILED")
+            self.assertEqual(result["audit_outcome"], "RECOVERY_SUPERSEDED")
+            isolate.assert_not_called()
+            upstream.assert_not_called()
+            enqueue.assert_not_awaited()
+            release.assert_not_called()
+
+    async def test_enqueue_failure_retries_same_recovery_key_without_ccgp_probe(self):
+        with collector_modules() as queue:
+            as_of = "2026-11-29T00:27:29+00:00"
+            state = {"local_date": "2026-11-29", "cycle_as_of": as_of, "stages": {
+                "ccgp": {"status": "FAILED", "attempt_count": 1,
+                         "error_message": "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429"}
+            }}
+            with patch.object(queue, "_active_cycle_matches", return_value=True), patch.object(
+                queue, "RuntimeCache", return_value=MagicMock()
+            ), patch.object(queue.runtime, "load_status", return_value=state), patch.object(
+                queue.runtime, "run_stage"
+            ) as upstream, patch.object(
+                queue, "send", new_callable=AsyncMock,
+                side_effect=[TimeoutError("synthetic timeout"), "accepted-message"],
+            ) as send:
+                payload = {"schema_version": "0.1", "stage": "ccgp",
+                           "cycle_id": "prod:2026-11-29", "cycle_as_of": as_of}
+                with self.assertRaises(queue.CollectorLocalRecoveryEnqueueError) as raised:
+                    await queue.process_collector_payload(payload)
+                self.assertEqual(raised.exception.code, "COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED")
+                second = await queue.process_collector_payload(payload)
+                self.assertEqual(second["audit_outcome"], "RECOVERY_QUEUED")
+                upstream.assert_not_called()
+                self.assertEqual(send.await_count, 2)
+                self.assertEqual(
+                    send.await_args_list[0].kwargs["idempotency_key"],
+                    send.await_args_list[1].kwargs["idempotency_key"],
+                )
 
     def test_preview_cannot_use_production_snapshot_publisher(self):
         with collector_modules() as queue, patch.dict("os.environ", {"VERCEL_ENV": "preview"}), patch.object(

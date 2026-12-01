@@ -74,9 +74,13 @@ class IncrementalCollectorRuntimeTests(unittest.TestCase):
         self.assertIn('INCREMENTAL_BLOCKED_BY_DEEP_CYCLE', self.trigger)
 
     def test_terminal_deep_paths_release_active_cycle_lease(self) -> None:
-        publish_release = self.queue.index('_release_active_cycle_if_owned(cycle_id)')
-        retry_limit = self.queue.index('COLLECTOR_STAGE_RETRY_LIMIT')
-        second_release = self.queue.index('_release_active_cycle_if_owned(cycle_id)', publish_release + 1)
+        # Scope the contract to the normal stage processor; the local-only
+        # recovery helper intentionally has its own fail-closed lease policy.
+        start = self.queue.index("async def process_collector_payload(")
+        processor = self.queue[start:]
+        publish_release = processor.index('_release_active_cycle_if_owned(cycle_id)')
+        retry_limit = processor.index('COLLECTOR_STAGE_RETRY_LIMIT')
+        second_release = processor.index('_release_active_cycle_if_owned(cycle_id)', publish_release + 1)
         self.assertLess(publish_release, retry_limit)
         self.assertGreater(second_release, retry_limit)
         self.assertIn('cache.delete(ACTIVE_CYCLE_KEY)', self.queue)
