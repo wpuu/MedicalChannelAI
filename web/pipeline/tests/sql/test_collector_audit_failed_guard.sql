@@ -154,33 +154,33 @@ DECLARE
   r record;
 BEGIN
   SELECT * INTO r FROM public_collector_runs WHERE id='prod:2026-11-29:ccgp';
-  IF r.status <> 'FAILED' OR r.completed_at <> '2026-11-29T00:27:32Z'::timestamptz
-     OR r.summary->>'error_code' <> 'COLLECTOR_STAGE_BLOCKED'
-     OR r.summary->>'reported_at' <> '2026-11-29T00:27:32Z'
+  IF r.status IS DISTINCT FROM 'FAILED' OR r.completed_at IS DISTINCT FROM '2026-11-29T00:27:32Z'::timestamptz
+     OR r.summary->>'error_code' IS DISTINCT FROM 'COLLECTOR_STAGE_BLOCKED'
+     OR r.summary->>'reported_at' IS DISTINCT FROM '2026-11-29T00:27:32Z'
   THEN RAISE EXCEPTION 'T1_FAILED_GENERIC_CCGP_OVERWRITTEN'; END IF;
 
   SELECT * INTO r FROM public_collector_runs WHERE id='prod:2026-11-29:teda';
-  IF r.status <> 'FAILED' OR r.summary->>'error_code' <> 'SOURCE_ERROR'
-     OR r.summary->>'reported_at' <> '2026-11-29T00:27:32Z'
+  IF r.status IS DISTINCT FROM 'FAILED' OR r.summary->>'error_code' IS DISTINCT FROM 'SOURCE_ERROR'
+     OR r.summary->>'reported_at' IS DISTINCT FROM '2026-11-29T00:27:32Z'
   THEN RAISE EXCEPTION 'T2_OLDER_RUNNING_OVERWROTE_FAILED'; END IF;
 
   SELECT * INTO r FROM public_collector_runs WHERE id='prod:2026-11-29:tjmugh';
-  IF r.status <> 'COMPLETED' OR r.summary->>'attempt_count' <> '2'
+  IF r.status IS DISTINCT FROM 'COMPLETED' OR r.summary->>'attempt_count' IS DISTINCT FROM '2'
      OR r.summary->>'reported_at' <> '2026-12-01T12:01:00Z'
   THEN RAISE EXCEPTION 'T3_FAILED_TO_COMPLETED_BLOCKED'; END IF;
 
   SELECT * INTO r FROM public_collector_runs WHERE id='prod:2026-11-29:tjnothop';
-  IF r.status <> 'FAILED' OR r.summary->>'error_code' <> 'RETRY_FAILED'
-     OR r.summary->>'attempt_count' <> '2'
+  IF r.status IS DISTINCT FROM 'FAILED' OR r.summary->>'error_code' IS DISTINCT FROM 'RETRY_FAILED'
+     OR r.summary->>'attempt_count' IS DISTINCT FROM '2'
   THEN RAISE EXCEPTION 'T4_FAILED_TO_NEWER_FAILED_BLOCKED'; END IF;
 
   SELECT * INTO r FROM public_collector_runs WHERE id='prod:2026-11-29:publish';
-  IF r.status <> 'COMPLETED' OR r.summary->>'outcome' <> 'PUBLISHED'
-     OR r.completed_at <> '2026-11-29T00:29:30Z'::timestamptz
+  IF r.status IS DISTINCT FROM 'COMPLETED' OR r.summary->>'outcome' IS DISTINCT FROM 'PUBLISHED'
+     OR r.completed_at IS DISTINCT FROM '2026-11-29T00:29:30Z'::timestamptz
   THEN RAISE EXCEPTION 'T5_COMPLETED_WAS_OVERWRITTEN'; END IF;
 
   SELECT * INTO r FROM public_collector_runs WHERE id='prod:2026-11-28:ccgp';
-  IF r.status <> 'FAILED' OR r.summary->>'error_code' <> 'CCGP_HTTP_429'
+  IF r.status IS DISTINCT FROM 'FAILED' OR r.summary->>'error_code' IS DISTINCT FROM 'CCGP_HTTP_429'
   THEN RAISE EXCEPTION 'T6_CCGP_SPECIAL_GUARD_CHANGED'; END IF;
 
   IF NOT EXISTS (SELECT 1 FROM public_collector_runs
@@ -193,8 +193,8 @@ BEGIN
   THEN RAISE EXCEPTION 'T8_INDEPENDENT_RECOVERY_INSERT_FAILED'; END IF;
 
   SELECT * INTO r FROM public_collector_runs WHERE id='prod:2026-11-29:ccgp_recovery';
-  IF r.status <> 'COMPLETED' OR r.summary->>'outcome' <> 'LOCAL_RECOVERY_ISOLATED'
-     OR r.summary->>'reported_at' <> '2026-12-01T12:05:00Z'
+  IF r.status IS DISTINCT FROM 'COMPLETED' OR r.summary->>'outcome' IS DISTINCT FROM 'LOCAL_RECOVERY_ISOLATED'
+     OR r.summary->>'reported_at' IS DISTINCT FROM '2026-12-01T12:05:00Z'
   THEN RAISE EXCEPTION 'T9_RECOVERY_FAILED_TO_COMPLETED_BLOCKED'; END IF;
 
   IF (SELECT count(*) FROM public_collector_runs) <> 9

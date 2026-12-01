@@ -28,6 +28,8 @@ const upsert = buildCollectorAuditUpsertQuery()
 expect(upsert.includes("public_collector_runs.status = 'COMPLETED'"), 'AUDIT_COMPLETED_IMMUTABLE')
 expect(upsert.includes("public_collector_runs.status = 'FAILED' AND EXCLUDED.status = 'RUNNING'"),
   'AUDIT_FAILED_CANNOT_DOWNGRADE_TO_RUNNING')
+expect(upsert.split("public_collector_runs.status = 'FAILED' AND EXCLUDED.status = 'RUNNING'").length - 1 === 3,
+  'AUDIT_FAILED_GUARD_APPLIES_TO_ALL_MUTABLE_COLUMNS')
 expect(upsert.includes("WHEN COALESCE(") && upsert.includes("THEN EXCLUDED.summary"),
   'AUDIT_NEWER_TERMINAL_EVENTS_STILL_APPLY')
 expect(upsert.includes("summary->>'reported_at'"), 'AUDIT_STALE_EVENT_ORDERING')
