@@ -31,9 +31,20 @@ def worker_module():
     fake_queue = ModuleType("vercel.queue")
     fake_queue.Message = _Generic
     fake_queue.Topic = _Topic
-    fake_queue.accept_and_handle = AsyncMock()
+    registered = []
+    def subscribe(**kwargs):
+        def register(function):
+            registered.append((function, kwargs))
+            return function
+        return register
+    async def deliver(message):
+        if len(registered) != 1:
+            raise RuntimeError("QUEUE_CONSUMER_REGISTRATION_INVALID")
+        function, _ = registered[0]
+        await function(message)
+    fake_queue.accept_and_handle = AsyncMock(side_effect=deliver)
     fake_queue.send = AsyncMock()
-    fake_queue.subscribe = lambda **kwargs: (lambda function: function)
+    fake_queue.subscribe = subscribe
     with patch.dict(sys.modules, {
         "vercel": fake_vercel,
         "vercel.functions": fake_functions,
@@ -46,6 +57,7 @@ def worker_module():
         module = importlib.util.module_from_spec(spec)
         assert spec and spec.loader
         spec.loader.exec_module(module)
+        module.test_registered_consumers = registered
         yield module
 
 
@@ -57,6 +69,26 @@ class VercelQueueAuditFinalizationTests(unittest.IsolatedAsyncioTestCase):
             "cycle_id": "prod:2026-12-01",
             "cycle_as_of": "2026-12-01T00:27:29+00:00",
         }
+
+    async def test_registered_consumer_dispatches_actual_payload_and_finalizes(self):
+        with worker_module() as worker:
+            self.assertEqual(len(worker.test_registered_consumers), 1)
+            function, options = worker.test_registered_consumers[0]
+            self.assertIs(function, worker.collector_worker)
+            self.assertTrue(asyncio.iscoroutinefunction(function))
+            self.assertEqual(options["consumer_group"], "api/collector-queue.py")
+            process = AsyncMock(return_value={
+                "audit_status": "COMPLETED",
+                "audit_outcome": "SKIPPED",
+                "audit_error_code": "SOURCE_UNAVAILABLE",
+            })
+            payload = self._payload()
+            with patch.object(worker, "process_collector_payload", process), \
+                 patch.object(worker, "emit_collector_audit", return_value=True) as emit:
+                await worker.accept_and_handle(SimpleNamespace(payload=payload))
+            process.assert_awaited_once_with(payload)
+            self.assertEqual(emit.call_count, 2)
+            self.assertEqual(emit.call_args.kwargs["outcome"], "SKIPPED")
 
     async def test_final_state_uses_process_result_not_immediate_cache_readback(self):
         with worker_module() as worker:
