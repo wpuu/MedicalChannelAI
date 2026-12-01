@@ -1077,6 +1077,37 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                     send.await_args_list[1].kwargs["idempotency_key"],
                 )
 
+    async def test_recovery_enqueue_failure_retries_same_key_without_ccgp_reprobe(self):
+        with collector_modules() as queue:
+            as_of = "2026-11-29T00:27:29+00:00"
+            state = {"local_date": "2026-11-29", "cycle_as_of": as_of, "stages": {
+                "ccgp": {"status": "FAILED", "attempt_count": 1,
+                         "error_message": "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429"}
+            }}
+            with patch.object(queue, "_active_cycle_matches", return_value=True), patch.object(
+                queue, "RuntimeCache", return_value=MagicMock()
+            ), patch.object(queue.runtime, "load_status", return_value=state), patch.object(
+                queue.runtime, "run_stage"
+            ) as upstream, patch.object(
+                queue, "send", new_callable=AsyncMock,
+                side_effect=[TimeoutError("synthetic timeout"), "accepted-message"],
+            ) as send:
+                payload = {"schema_version": "0.1", "stage": "ccgp",
+                           "cycle_id": "prod:2026-11-29", "cycle_as_of": as_of}
+                with self.assertRaises(queue.CollectorLocalRecoveryEnqueueError) as raised:
+                    await queue.process_collector_payload(payload)
+                self.assertEqual(
+                    raised.exception.code, "COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED"
+                )
+                second = await queue.process_collector_payload(payload)
+                self.assertEqual(second["audit_outcome"], "RECOVERY_QUEUED")
+                upstream.assert_not_called()
+                self.assertEqual(send.await_count, 2)
+                self.assertEqual(
+                    send.await_args_list[0].kwargs["idempotency_key"],
+                    send.await_args_list[1].kwargs["idempotency_key"],
+                )
+
     def test_preview_cannot_use_production_snapshot_publisher(self):
         with collector_modules() as queue, patch.dict("os.environ", {"VERCEL_ENV": "preview"}), patch.object(
             queue.runtime, "urlopen"
