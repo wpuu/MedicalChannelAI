@@ -812,7 +812,7 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
         with collector_modules() as queue:
             error = "CCGP_UPSTREAM_ACCESS_RESTRICTED:SOURCE_RATE_LIMIT"
             state = {"local_date": day, "cycle_as_of": as_of, "stages": {
-                "ccgp": {"status": "FAILED", "attempt_count": 1, "error_message": error}
+                "ccgp": {"status": "FAILED", "attempt_count": 1, "error_message": expected_error}
             }}
             cache = MagicMock()
             def isolate(**kwargs):
@@ -907,7 +907,7 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
         day = "2026-11-29"
         as_of = "2026-11-29T00:27:29+00:00"
         cycle_id = f"prod:{day}"
-        error = "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429"
+        expected_error = "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429"
         state = {"local_date": day, "cycle_as_of": as_of, "stages": {}}
         stage_queue = []
         executed = []
@@ -919,9 +919,9 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(len([item for item in executed if item == "ccgp"]), 1)
                     state["stages"]["ccgp"] = {
                         "status": "FAILED", "attempt_count": 1,
-                        "error_message": error,
+                        "error_message": expected_error,
                     }
-                    return 503, {"error": error, "attempt_count": 1}
+                    return 503, {"error": expected_error, "attempt_count": 1}
                 result = {"new_verified_record_count": 0}
                 if stage == "publish":
                     result["durable_snapshot_persisted"] = True
@@ -935,12 +935,12 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 }
 
             quarantine_calls = 0
-            def quarantine(*, stage, local_date, error as_error):
+            def quarantine(*, stage, local_date, error):
                 nonlocal quarantine_calls
                 quarantine_calls += 1
                 self.assertEqual(stage, "ccgp")
                 self.assertEqual(local_date, day)
-                self.assertEqual(error, as_error)
+                self.assertEqual(error, expected_error)
                 if quarantine_calls < 5:
                     return False
                 state["stages"]["ccgp"].update({
@@ -993,7 +993,7 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(recovery["audit_outcome"], "LOCAL_RECOVERY_ISOLATED")
                 self.assertEqual(state["stages"]["ccgp"]["status"], "SKIPPED")
                 self.assertEqual(state["stages"]["ccgp"]["attempt_count"], 1)
-                self.assertEqual(state["stages"]["ccgp"]["error_message"], error)
+                self.assertEqual(state["stages"]["ccgp"]["error_message"], expected_error)
                 self.assertTrue(all(state["stages"][f"event{i}"]["status"] == "SKIPPED"
                                     for i in range(1, 7)))
                 self.assertEqual(stage_queue, ["tjmugh"])
