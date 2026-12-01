@@ -399,57 +399,85 @@ async def _continue_failed_ccgp_at_hospitals(*, stage: str, cycle_id: str,
             await _enqueue_stage(stage="tjmugh", cycle_as_of=cycle_as_of, cycle_id=cycle_id)
 
 
-async def process_collector_payload(payload: dict[str, Any]) -> None:
+def _collector_audit_result(
+    *,
+    status: str,
+    outcome: str,
+    error_code: str | None = None,
+    response: dict[str, Any] | None = None,
+    new_verified_record_count: int | None = None,
+) -> dict[str, Any]:
+    response = response if isinstance(response, dict) else {}
+    nested = response.get("result")
+    nested = nested if isinstance(nested, dict) else {}
+    count = (
+        new_verified_record_count
+        if new_verified_record_count is not None
+        else nested.get("new_verified_record_count")
+    )
+    attempts = response.get("attempt_count")
+    return {
+        "audit_status": status,
+        "audit_outcome": outcome,
+        "audit_error_code": error_code,
+        "audit_attempt_count": attempts if type(attempts) is int else None,
+        "audit_new_verified_record_count": count if type(count) is int else None,
+    }
+
+
+async def process_collector_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(payload, dict) or payload.get("schema_version") != "0.1":
-        return
+        return None
 
     if _is_incremental_tick_payload(payload):
         await _process_incremental_tick_payload(payload)
-        return
+        return None
 
     if _is_incremental_payload(payload):
         _process_incremental_payload(payload)
-        return
+        return None
 
     stage = str(payload.get("stage") or "").strip().lower()
     cycle_id = str(payload.get("cycle_id") or "").strip()
     cycle_as_of = _parse_cycle_as_of(payload)
     if stage not in STAGE_ORDER or not cycle_id or cycle_as_of is None:
-        return
+        return None
 
     if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
-        return
+        return _collector_audit_result(status="COMPLETED", outcome="STALE_CYCLE_IGNORED")
 
     if payload.get("recovery_mode") == "CCGP_UNAVAILABLE_HOSPITAL_CONTINUATION":
         await _continue_failed_ccgp_at_hospitals(
             stage=stage, cycle_id=cycle_id, cycle_as_of=cycle_as_of
         )
-        return
+        return _collector_audit_result(
+            status="COMPLETED", outcome="SKIPPED",
+            error_code="SOURCE_UNAVAILABLE", new_verified_record_count=0,
+        )
 
     status, result = runtime.run_stage(stage, now=cycle_as_of)
     action = str(result.get("action") or "")
     if status == 200 and action in {"COMPLETED", "ALREADY_COMPLETED_TODAY", "SKIPPED_SOURCE_UNAVAILABLE", "ALREADY_SKIPPED_TODAY"}:
+        skipped = action in {"SKIPPED_SOURCE_UNAVAILABLE", "ALREADY_SKIPPED_TODAY"}
+        audit_result = _collector_audit_result(
+            status="COMPLETED",
+            outcome="SKIPPED" if skipped else action,
+            error_code="SOURCE_UNAVAILABLE" if skipped else None,
+            response=result,
+            new_verified_record_count=0 if skipped else None,
+        )
         next_stage = _next_stage(stage)
         if next_stage is not None:
             if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
-                return
+                return audit_result
             await _enqueue_stage(stage=next_stage, cycle_as_of=cycle_as_of, cycle_id=cycle_id)
         else:
-            # The completed deep cycle is authoritative for every source. Any
-            # incremental partial staging from before this publish is obsolete and
-            # must not later overwrite the freshly reconciled canonical state.
             incremental_runtime.clear_incremental_pending(RuntimeCache())
             await _start_intraday_chain_after_deep()
             _release_active_cycle_if_owned(cycle_id)
-        return
+        return audit_result
 
     error = str(result.get("error") or result.get("error_code") or "UNKNOWN")
-
-    # Preserve the failed-source evidence, but allow independent official
-    # sources to run when the error is explicitly whitelisted as a source
-    # availability failure. Never mask parser, integrity or publish errors.
-    # A rate-limited CCGP upstream must not be fetched twice just because
-    # Runtime Cache did not immediately confirm the failed-stage transition.
     restricted_ccgp = (
         status == 503
         and (stage == "ccgp" or stage.startswith("event"))
@@ -461,13 +489,14 @@ async def process_collector_payload(payload: dict[str, Any]) -> None:
             stage=stage, local_date=local_date, error=error
         )
         if restricted_ccgp and not quarantined:
-            # The audit read in the same delivery can observe FAILED after the
-            # immediate checks miss it. Let the local cache settle for at most
-            # three seconds; never rerun the restricted upstream stage.
             for delay in CCGP_LOCAL_READBACK_DELAYS:
                 await asyncio.sleep(delay)
                 if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
-                    return
+                    return _collector_audit_result(
+                        status="FAILED", outcome="QUARANTINE_UNCONFIRMED",
+                        error_code="COLLECTOR_QUARANTINE_UNCONFIRMED",
+                        response=result, new_verified_record_count=0,
+                    )
                 quarantined = runtime.quarantine_unavailable_source(
                     stage=stage, local_date=local_date, error=error
                 )
@@ -482,19 +511,28 @@ async def process_collector_payload(payload: dict[str, Any]) -> None:
                 await _enqueue_stage(
                     stage=next_stage, cycle_as_of=cycle_as_of, cycle_id=cycle_id
                 )
-            return
+            return _collector_audit_result(
+                status="COMPLETED", outcome="SKIPPED",
+                error_code="SOURCE_UNAVAILABLE",
+                response=result, new_verified_record_count=0,
+            )
 
     if status == 409 and "COLLECTOR_STAGE_RETRY_LIMIT" in error:
         _release_active_cycle_if_owned(cycle_id)
-        return
+        return _collector_audit_result(
+            status="FAILED", outcome="RETRY_LIMIT",
+            error_code="COLLECTOR_STAGE_RETRY_LIMIT",
+            response=result,
+        )
 
     if restricted_ccgp:
-        # Fail closed without re-fetching an upstream that explicitly rate-limited
-        # us. The failed stage remains in collector-status, and the new local
-        # date gets a new cycle. Emit a bounded operational error instead of a
-        # silent success that falsely implies independent sources were scanned.
         print(f"COLLECTOR_QUARANTINE_UNCONFIRMED:{stage}", flush=True)
         _release_active_cycle_if_owned(cycle_id)
-        return
+        return _collector_audit_result(
+            status="FAILED", outcome="QUARANTINE_UNCONFIRMED",
+            error_code="COLLECTOR_QUARANTINE_UNCONFIRMED",
+            response=result, new_verified_record_count=0,
+        )
 
     raise RuntimeError(f"COLLECTOR_QUEUE_STAGE_FAILED:{stage}:{status}:{error[:180]}")
+
