@@ -5,12 +5,11 @@ from http.server import BaseHTTPRequestHandler
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from vercel.functions import RuntimeCache
 from collector_audit import emit_collector_audit
 
 from vercel.queue import Message, Topic, accept_and_handle, subscribe
 
-from collector_queue import process_collector_payload, STAGE_ORDER, runtime
+from collector_queue import process_collector_payload, STAGE_ORDER
 
 QUEUE_TOPIC = Topic[dict[str, object]]("medicalchannelai-refresh-v2")
 CONSUMER_GROUP = "api/collector-queue.py"
@@ -43,52 +42,77 @@ def _deep_delivery(payload: object) -> tuple[str, str, str, str] | None:
     max_concurrency=1,
     max_attempts=3,
 )
+def _safe_worker_error_code(error: Exception) -> str:
+    value = str(getattr(error, "code", "") or "QUEUE_WORKER_ERROR").upper()
+    if value and len(value) <= 64 and all(char.isalnum() or char == "_" for char in value):
+        return value
+    return "QUEUE_WORKER_ERROR"
+
+
+def _finalize_audit(
+    *, cycle_id: str, cycle_as_of: str, stage: str,
+    result: object,
+) -> None:
+    if isinstance(result, dict):
+        status = str(result.get("audit_status") or "COMPLETED")
+        outcome = str(result.get("audit_outcome") or "DELIVERY_COMPLETED")
+        error_code = result.get("audit_error_code")
+        attempts = result.get("audit_attempt_count")
+        count = result.get("audit_new_verified_record_count")
+    else:
+        status = "COMPLETED"
+        outcome = "DELIVERY_IGNORED"
+        error_code = None
+        attempts = None
+        count = None
+    if status not in {"COMPLETED", "FAILED"}:
+        status = "FAILED"
+        outcome = "AUDIT_RESULT_INVALID"
+        error_code = "QUEUE_AUDIT_RESULT_INVALID"
+    if not emit_collector_audit(
+        cycle_id=cycle_id, cycle_as_of=cycle_as_of, stage=stage,
+        status=status, outcome=outcome,
+        error_code=error_code if isinstance(error_code, str) else None,
+        attempt_count=attempts if type(attempts) is int else None,
+        new_verified_record_count=count if type(count) is int else None,
+    ):
+        print(f"COLLECTOR_AUDIT_FINALIZE_UNCONFIRMED:{stage}", flush=True)
+
+
 async def collector_worker(message: Message[dict[str, object]]) -> None:
     payload = message.payload
     if not isinstance(payload, dict):
         return
     audit = _deep_delivery(payload)
     if audit:
-        cycle_id, cycle_as_of, stage, business_date = audit
+        cycle_id, cycle_as_of, stage, _business_date = audit
         emit_collector_audit(
             cycle_id=cycle_id, cycle_as_of=cycle_as_of, stage=stage,
             status="RUNNING", outcome="QUEUE_DELIVERED",
         )
     try:
-        await process_collector_payload(payload)
-    except Exception:
+        outcome = await process_collector_payload(payload)
+    except asyncio.CancelledError:
+        if audit:
+            emit_collector_audit(
+                cycle_id=cycle_id, cycle_as_of=cycle_as_of, stage=stage,
+                status="FAILED", outcome="WORKER_CANCELLED",
+                error_code="QUEUE_WORKER_CANCELLED",
+            )
+        raise
+    except Exception as exc:
         if audit:
             emit_collector_audit(
                 cycle_id=cycle_id, cycle_as_of=cycle_as_of, stage=stage,
                 status="FAILED", outcome="WORKER_EXCEPTION",
-                error_code="QUEUE_WORKER_ERROR",
+                error_code=_safe_worker_error_code(exc),
             )
         raise
     if audit:
-        try:
-            current = runtime.load_status(RuntimeCache())
-            if current.get("local_date") != business_date:
-                return
-            step = (current.get("stages") or {}).get(stage)
-            if not isinstance(step, dict):
-                return
-            stage_status = str(step.get("status") or "")
-            if stage_status not in {"COMPLETED", "SKIPPED", "FAILED"}:
-                return
-            result = step.get("result") if isinstance(step.get("result"), dict) else {}
-            count = result.get("new_verified_record_count")
-            attempts = step.get("attempt_count")
-            code = str(step.get("error_code") or "").upper()
-            emit_collector_audit(
-                cycle_id=cycle_id, cycle_as_of=cycle_as_of, stage=stage,
-                status="FAILED" if stage_status == "FAILED" else "COMPLETED",
-                outcome=stage_status,
-                error_code=code if code and code.replace("_", "").isalnum() else None,
-                attempt_count=attempts if type(attempts) is int else None,
-                new_verified_record_count=count if type(count) is int else None,
-            )
-        except Exception as exc:
-            print(f"COLLECTOR_AUDIT_READBACK_FAILED:{type(exc).__name__}", flush=True)
+        _finalize_audit(
+            cycle_id=cycle_id, cycle_as_of=cycle_as_of, stage=stage,
+            result=outcome,
+        )
 
 
 class handler(BaseHTTPRequestHandler):
