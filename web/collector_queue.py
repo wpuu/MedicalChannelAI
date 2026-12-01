@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from vercel.functions import RuntimeCache
-from vercel.queue import send
+from vercel.queue import DuplicateIdempotencyKeyError, send
 
 import collector_incremental_runtime as incremental_runtime
 import collector_runtime as runtime
@@ -128,8 +128,39 @@ def _write_chain_state(
     )
 
 
+async def _send_with_idempotency(
+    topic: str,
+    payload: dict[str, Any],
+    *,
+    retention: timedelta,
+    delay: int | timedelta,
+    idempotency_key: str,
+    operation: str,
+) -> Any:
+    """Publish deterministic same-key payloads; a duplicate is already accepted.
+
+    Only call this helper where the idempotency key uniquely determines the
+    exact payload. Other Queue errors must propagate so the existing delivery
+    retry policy can retry them.
+    """
+    try:
+        return await send(
+            topic,
+            payload,
+            retention=retention,
+            delay=delay,
+            idempotency_key=idempotency_key,
+        )
+    except DuplicateIdempotencyKeyError:
+        print(
+            f"COLLECTOR_QUEUE_IDEMPOTENCY_DUPLICATE_ACCEPTED:{operation}",
+            flush=True,
+        )
+        return None
+
+
 async def _enqueue_stage(*, stage: str, cycle_as_of: datetime, cycle_id: str) -> str:
-    message_id = await send(
+    message_id = await _send_with_idempotency(
         QUEUE_TOPIC_NAME,
         {
             "schema_version": "0.1",
@@ -140,8 +171,9 @@ async def _enqueue_stage(*, stage: str, cycle_as_of: datetime, cycle_id: str) ->
         retention=MESSAGE_RETENTION,
         delay=NEXT_STAGE_DELAY_SECONDS if stage != "ccgp" else 0,
         idempotency_key=f"{QUEUE_TOPIC_NAME}:{cycle_id}:{stage}",
+        operation=f"STAGE_{stage.upper()}",
     )
-    return str(message_id)
+    return str(message_id) if message_id is not None else "accepted-or-deduplicated"
 
 
 async def _enqueue_incremental_tick(tick: IncrementalTick, *, now: datetime) -> str:
@@ -471,7 +503,7 @@ async def _defer_ccgp_local_recovery(
             response={"attempt_count": 1}, new_verified_record_count=0,
         )
     try:
-        await send(
+        await _send_with_idempotency(
             QUEUE_TOPIC_NAME,
             {
                 "schema_version": "0.1",
@@ -484,6 +516,7 @@ async def _defer_ccgp_local_recovery(
             retention=MESSAGE_RETENTION,
             delay=CCGP_LOCAL_RECOVERY_DELAY_SECONDS,
             idempotency_key=f"{QUEUE_TOPIC_NAME}:{cycle_id}:ccgp-local-recovery-v1",
+            operation="CCGP_LOCAL_RECOVERY",
         )
         outcome = "RECOVERY_QUEUED"
     except Exception as exc:

@@ -16,6 +16,9 @@ def collector_modules():
     fake_functions = ModuleType("vercel.functions")
     fake_functions.RuntimeCache = MagicMock()
     fake_queue = ModuleType("vercel.queue")
+    class DuplicateIdempotencyKeyError(Exception):
+        pass
+    fake_queue.DuplicateIdempotencyKeyError = DuplicateIdempotencyKeyError
     fake_queue.send = AsyncMock()
     with patch.dict(sys.modules, {"vercel": ModuleType("vercel"),
                                   "vercel.functions": fake_functions,
@@ -1106,6 +1109,96 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     send.await_args_list[0].kwargs["idempotency_key"],
                     send.await_args_list[1].kwargs["idempotency_key"],
+                )
+
+    async def test_recovery_send_timeout_then_duplicate_key_is_accepted_without_ccgp_reprobe(self):
+        with collector_modules() as queue:
+            as_of = "2026-11-29T00:27:29+00:00"
+            error = "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429"
+            state = {"local_date": "2026-11-29", "cycle_as_of": as_of, "stages": {}}
+
+            def run_once(stage, *, now=None):
+                self.assertEqual(stage, "ccgp")
+                state["stages"]["ccgp"] = {
+                    "status": "FAILED", "attempt_count": 1, "error_message": error,
+                }
+                return 503, {"error": error, "attempt_count": 1}
+
+            with patch.object(queue, "_active_cycle_matches", return_value=True), patch.object(
+                queue, "RuntimeCache", return_value=MagicMock()
+            ), patch.object(queue.runtime, "load_status", side_effect=lambda _cache: deepcopy(state)), patch.object(
+                queue.runtime, "run_stage", side_effect=run_once
+            ) as upstream, patch.object(
+                queue.runtime, "quarantine_unavailable_source", return_value=False
+            ), patch.object(queue.asyncio, "sleep", new_callable=AsyncMock), patch.object(
+                queue, "send", new_callable=AsyncMock,
+                side_effect=[
+                    ConnectionError("response timed out after server accepted the message"),
+                    queue.DuplicateIdempotencyKeyError("duplicate idempotency key"),
+                ],
+            ) as send:
+                original = {
+                    "schema_version": "0.1", "stage": "ccgp",
+                    "cycle_id": "prod:2026-11-29", "cycle_as_of": as_of,
+                }
+                with self.assertRaises(queue.CollectorLocalRecoveryEnqueueError):
+                    await queue.process_collector_payload(original)
+                second = await queue.process_collector_payload(original)
+                self.assertEqual(second["audit_status"], "FAILED")
+                self.assertEqual(second["audit_outcome"], "RECOVERY_QUEUED")
+                self.assertEqual(second["audit_error_code"], "CCGP_HTTP_429")
+                upstream.assert_called_once()
+                self.assertEqual(send.await_count, 2)
+                first, retry = send.await_args_list
+                self.assertEqual(first.args[0], retry.args[0])
+                self.assertEqual(first.args[1], retry.args[1])
+                self.assertEqual(first.kwargs["idempotency_key"], retry.kwargs["idempotency_key"])
+                self.assertEqual(
+                    retry.kwargs["idempotency_key"],
+                    "medicalchannelai-refresh-v2:prod:2026-11-29:ccgp-local-recovery-v1",
+                )
+
+    async def test_hospital_handoff_timeout_then_duplicate_key_is_accepted(self):
+        with collector_modules() as queue:
+            as_of = "2026-11-29T00:27:29+00:00"
+            state = {"local_date": "2026-11-29", "cycle_as_of": as_of, "stages": {
+                "ccgp": {
+                    "status": "SKIPPED", "attempt_count": 1,
+                    "error_message": "CCGP_UPSTREAM_ACCESS_RESTRICTED:HTTP_429",
+                    "result": {"source_status": "UNAVAILABLE"},
+                },
+                **{f"event{i}": {"status": "SKIPPED"} for i in range(1, 7)},
+            }}
+            payload = {
+                "schema_version": "0.1", "stage": "ccgp",
+                "cycle_id": "prod:2026-11-29", "cycle_as_of": as_of,
+                "recovery_mode": queue.CCGP_LOCAL_RECOVERY_MODE,
+                "restriction": "HTTP_429",
+            }
+            with patch.object(queue, "_active_cycle_matches", return_value=True), patch.object(
+                queue, "RuntimeCache", return_value=MagicMock()
+            ), patch.object(queue.runtime, "load_status", return_value=state), patch.object(
+                queue.runtime, "run_stage"
+            ) as upstream, patch.object(
+                queue, "send", new_callable=AsyncMock,
+                side_effect=[
+                    ConnectionError("hospital handoff response timed out after acceptance"),
+                    queue.DuplicateIdempotencyKeyError("duplicate idempotency key"),
+                ],
+            ) as send:
+                with self.assertRaises(ConnectionError):
+                    await queue.process_collector_payload(payload)
+                result = await queue.process_collector_payload(payload)
+                self.assertEqual(result["audit_status"], "COMPLETED")
+                self.assertEqual(result["audit_outcome"], "LOCAL_RECOVERY_ISOLATED")
+                upstream.assert_not_called()
+                self.assertEqual(send.await_count, 2)
+                first, retry = send.await_args_list
+                self.assertEqual(first.args[1], retry.args[1])
+                self.assertEqual(first.kwargs["idempotency_key"], retry.kwargs["idempotency_key"])
+                self.assertEqual(
+                    retry.kwargs["idempotency_key"],
+                    "medicalchannelai-refresh-v2:prod:2026-11-29:tjmugh",
                 )
 
     def test_preview_cannot_use_production_snapshot_publisher(self):

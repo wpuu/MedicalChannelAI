@@ -75,4 +75,7 @@ import { readFile } from 'node:fs/promises'
 const auditSource = await readFile(new URL('../api/_collectorAudit.js', import.meta.url), 'utf8')
 expect(auditSource.includes('sql.json(summary)'), 'AUDIT_SUMMARY_TYPED_JSONB')
 expect(!auditSource.includes('JSON.stringify(summary)'), 'AUDIT_SUMMARY_NOT_JSONB_STRING')
+const pyproject = await readFile(new URL('../pyproject.toml', import.meta.url), 'utf8')
+expect(pyproject.includes('"vercel==0.13.3"'), 'VERCEL_PYTHON_SDK_VERSION_PINNED')
+expect(pyproject.includes('"vercel-queue==0.11.2"'), 'VERCEL_QUEUE_SDK_VERSION_PINNED')
 console.log('Collector audit contracts: PASS')
