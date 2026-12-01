@@ -18,10 +18,7 @@ def collector_modules():
     fake_queue = ModuleType("vercel.queue")
     class DuplicateIdempotencyKeyError(Exception):
         pass
-    class CommunicationError(ConnectionError):
-        pass
     fake_queue.DuplicateIdempotencyKeyError = DuplicateIdempotencyKeyError
-    fake_queue.CommunicationError = CommunicationError
     fake_queue.send = AsyncMock()
     with patch.dict(sys.modules, {"vercel": ModuleType("vercel"),
                                   "vercel.functions": fake_functions,
@@ -1136,7 +1133,7 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
             ), patch.object(queue.asyncio, "sleep", new_callable=AsyncMock), patch.object(
                 queue, "send", new_callable=AsyncMock,
                 side_effect=[
-                    queue.CommunicationError("response timed out after server accepted the message"),
+                    ConnectionError("response timed out after server accepted the message"),
                     queue.DuplicateIdempotencyKeyError("duplicate idempotency key"),
                 ],
             ) as send:
@@ -1185,11 +1182,11 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
             ) as upstream, patch.object(
                 queue, "send", new_callable=AsyncMock,
                 side_effect=[
-                    queue.CommunicationError("hospital handoff response timed out after acceptance"),
+                    ConnectionError("hospital handoff response timed out after acceptance"),
                     queue.DuplicateIdempotencyKeyError("duplicate idempotency key"),
                 ],
             ) as send:
-                with self.assertRaises(queue.CommunicationError):
+                with self.assertRaises(ConnectionError):
                     await queue.process_collector_payload(payload)
                 result = await queue.process_collector_payload(payload)
                 self.assertEqual(result["audit_status"], "COMPLETED")
