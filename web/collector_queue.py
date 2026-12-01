@@ -472,6 +472,9 @@ async def process_collector_payload(payload: dict[str, Any]) -> dict[str, Any] |
                 return audit_result
             await _enqueue_stage(stage=next_stage, cycle_as_of=cycle_as_of, cycle_id=cycle_id)
         else:
+            # The completed deep cycle is authoritative for every source. Any
+            # incremental partial staging from before this publish is obsolete and
+            # must not later overwrite the freshly reconciled canonical state.
             incremental_runtime.clear_incremental_pending(RuntimeCache())
             await _start_intraday_chain_after_deep()
             _release_active_cycle_if_owned(cycle_id)
