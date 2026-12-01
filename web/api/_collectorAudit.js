@@ -103,7 +103,7 @@ export async function persistCollectorAuditEvent(event) {
   const query = buildCollectorAuditUpsertQuery()
   const rows = await sql.unsafe(query, [
     event.id, 'CN-MULTI', event.stage, event.status, event.reported_at,
-    event.status === 'RUNNING' ? null : event.reported_at, JSON.stringify(summary),
+    event.status === 'RUNNING' ? null : event.reported_at, sql.json(summary),
   ])
   if (!rows?.[0] || rows[0].id !== event.id) {
     throw new Error('COLLECTOR_AUDIT_WRITE_UNCONFIRMED')
