@@ -62,4 +62,8 @@ try {
   if (oldToken === undefined) delete process.env.VERIFIED_SNAPSHOT_PUBLISH_TOKEN
   else process.env.VERIFIED_SNAPSHOT_PUBLISH_TOKEN = oldToken
 }
+import { readFile } from 'node:fs/promises'
+const auditSource = await readFile(new URL('../api/_collectorAudit.js', import.meta.url), 'utf8')
+expect(auditSource.includes('sql.json(summary)'), 'AUDIT_SUMMARY_TYPED_JSONB')
+expect(!auditSource.includes('JSON.stringify(summary)'), 'AUDIT_SUMMARY_NOT_JSONB_STRING')
 console.log('Collector audit contracts: PASS')
