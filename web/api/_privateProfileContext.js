@@ -22,7 +22,7 @@ const CAPABILITY_ALIAS_GROUPS = [
 ]
 
 function normalize(value) {
-  return String(value || '').trim().toLowerCase().replace(/[\s\-_—–·,，。；;：:（）()【】\[\]]+/g, '')
+  return String(value || '').trim().toLowerCase().replace(/[\s\-_—–·,，。；;：:（）()【】\][]+/g, '')
 }
 
 const NORMALIZED_CAPABILITY_ALIAS_GROUPS = CAPABILITY_ALIAS_GROUPS.map((group) =>

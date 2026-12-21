@@ -558,8 +558,8 @@ export async function getOrCreateSharedPublicAiBrief({
   // different instances may both call the model once, but they converge on a
   // single durable answer. Same-instance duplicates are already collapsed by
   // the in-flight map in _analyzeCore.js.
-  let createdResult = null
-  let sql = null
+  let createdResult
+  let sql
   const cacheKeyValues = { opportunityId, factHash, windowState, briefType, promptVersion }
   try {
     await ensurePublicIntelligenceSchema()

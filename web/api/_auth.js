@@ -309,7 +309,7 @@ export async function registerUserWithInvite({ inviteCode, username, password })
       throw error
     }
     if (error && typeof error === 'object' && error.code === '23505') {
-      throw new Error('USERNAME_TAKEN')
+      throw new Error('USERNAME_TAKEN', { cause: error })
     }
     throw error
   }

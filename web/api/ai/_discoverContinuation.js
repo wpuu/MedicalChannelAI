@@ -299,7 +299,7 @@ async function fetchOfficialPage(source, pageUrl) {
         },
       })
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') throw new Error('SOURCE_TIMEOUT')
+      if (error instanceof Error && error.name === 'AbortError') throw new Error('SOURCE_TIMEOUT', { cause: error })
       throw error
     } finally {
       clearTimeout(timeout)

@@ -407,6 +407,7 @@ export function OpportunityPoolPage() {
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only initial load; later filter changes reload via the loadPoolPage identity effect
   }, [navigate])
 
 

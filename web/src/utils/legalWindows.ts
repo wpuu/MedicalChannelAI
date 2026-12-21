@@ -62,9 +62,13 @@ function utcMsToDateKey(ms: number): string {
 }
 
 export function normalizeWorkingCalendar(calendar: WorkingCalendar | null | undefined): NormalizedCalendar {
+  // Mirrors api/_legalWindows.js: keep strings only so a malformed snapshot
+  // payload cannot poison the working-day arithmetic.
+  const strings = (values: unknown): string[] =>
+    Array.isArray(values) ? values.filter((value): value is string => typeof value === 'string') : []
   return {
-    holidays: new Set(Array.isArray(calendar?.holidays) ? calendar.holidays : []),
-    adjustedWorkdays: new Set(Array.isArray(calendar?.adjusted_workdays) ? calendar.adjusted_workdays : []),
+    holidays: new Set(strings(calendar?.holidays)),
+    adjustedWorkdays: new Set(strings(calendar?.adjusted_workdays)),
   }
 }
 

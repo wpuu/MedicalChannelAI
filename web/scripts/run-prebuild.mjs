@@ -136,6 +136,31 @@ if (existsSync(vitestShim)) {
   console.log('Frontend service-contract tests: SKIP (dev dependencies not installed)')
 }
 
+// ESLint gate over src/api/scripts (recommended rule sets; see
+// eslint.config.js). Same guarded pattern as vitest above: production-only
+// installs skip loudly, full CI (npm ci + build) fails on lint errors.
+const eslintShim = join(
+  webRootDir,
+  'node_modules',
+  '.bin',
+  process.platform === 'win32' ? 'eslint.cmd' : 'eslint',
+)
+if (existsSync(eslintShim)) {
+  const lint = spawnSync(eslintShim, ['src', 'api', 'scripts'], {
+    cwd: webRootDir,
+    stdio: 'inherit',
+    env: process.env,
+    shell: process.platform === 'win32',
+  })
+  if (lint.error) throw lint.error
+  if (lint.status !== 0) {
+    throw new Error(`ESLINT_FAILED:exit_${lint.status}`)
+  }
+  console.log('ESLint (recommended sets): PASS')
+} else {
+  console.log('ESLint: SKIP (dev dependencies not installed)')
+}
+
 await import('./check-serverless-entrypoints.mjs')
 await import('./check-verified-snapshot.mjs')
 await import('./check-medical-channel-scope.mjs')
