@@ -15,6 +15,9 @@ __pycache__/
 .env
 .env.local
 .env.*.local
+# .env.production is tracked INTENTIONALLY: public VITE_* build vars only
+# (no secrets). Guarded by web/pipeline/tests/test_security_headers_contract.py;
+# never add credentials there -- real secrets belong in host env vars only.
 .vercel/
 .DS_Store
 *.swp
