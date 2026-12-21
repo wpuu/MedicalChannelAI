@@ -53,6 +53,20 @@ class QueueConsumerRegistrationTests(unittest.TestCase):
             EXPECTED_CONSUMER_GROUP,
         )
 
+    def test_subscribe_decorates_only_async_collector_worker(self) -> None:
+        tree = ast.parse(CONSUMER_PATH.read_text(encoding="utf-8"))
+        registered = []
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for decorator in node.decorator_list:
+                    if (isinstance(decorator, ast.Call)
+                            and isinstance(decorator.func, ast.Name)
+                            and decorator.func.id == "subscribe"):
+                        registered.append(node)
+        self.assertEqual(len(registered), 1)
+        self.assertIsInstance(registered[0], ast.AsyncFunctionDef)
+        self.assertEqual(registered[0].name, "collector_worker")
+
     def test_queue_topic_matches_v2_runtime_namespace(self) -> None:
         consumer_source = CONSUMER_PATH.read_text(encoding="utf-8")
         self.assertIn(f'Topic[dict[str, object]]("{EXPECTED_TOPIC}")', consumer_source)

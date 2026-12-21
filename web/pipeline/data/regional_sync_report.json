@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1",
-  "observed_at": "2026-09-28T16:43:40.252856+00:00",
-  "start_date": "2026-09-27",
-  "end_date": "2026-09-29",
+  "observed_at": "2026-10-02T06:19:15.713282+00:00",
+  "start_date": "2026-09-30",
+  "end_date": "2026-10-02",
   "markets": [
     {
       "market_code": "BJ",
@@ -12,7 +12,7 @@
       "scoped_query_success_count": 10,
       "scoped_region_mismatch_count": 0,
       "national_fallback_used": false,
-      "skipped_candidate_count": 2,
+      "skipped_candidate_count": 1,
       "skipped_candidates": [
         {
           "stage": "candidate_classification",
@@ -21,99 +21,123 @@
           "notice_type": "公开招标",
           "candidate_notice_type": "公开招标公告",
           "candidate_region": "北京",
-          "title": "其他公用经费（医疗行业定额）物业管理服务采购项目（保洁服务）公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27405814.htm"
-        },
-        {
-          "stage": "candidate_classification",
-          "market_code": "BJ",
-          "reason": "OUT_OF_MEDICAL_SCOPE",
-          "notice_type": "公开招标",
-          "candidate_notice_type": "公开招标公告",
-          "candidate_region": "北京",
-          "title": "北京老年医院医用织物洗涤及配送服务外包项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27408130.htm"
+          "title": "中国疾病预防控制中心北区2026-2028年度保安服务采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27429129.htm"
         }
       ],
-      "unique_candidate_count": 20,
+      "unique_candidate_count": 29,
       "selected_candidate_count": 10,
-      "selected_unseen_candidate_count": 3,
-      "selected_existing_candidate_count": 7,
+      "selected_unseen_candidate_count": 10,
+      "selected_existing_candidate_count": 0,
       "selected_candidates": [
         {
-          "title": "中国中医科学院广安门医院国家中医药传承创新中心建设项目（第三十二批）公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27408791.htm",
-          "published_at": "2026-09-28",
-          "priority": 1,
+          "title": "某单位医疗设备物资采购项目Ⅱ公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27435905.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
           "was_existing_verified_url": false
         },
         {
-          "title": "2026年北京大学口腔医院临床中心临床研究能力提升项目（第一批）招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27408478.htm",
-          "published_at": "2026-09-28",
-          "priority": 1,
+          "title": "2601-110000-04-03-8445512026年北京市重点医院先进医用设备更新项目（友谊医院）（非集采）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27433417.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
           "was_existing_verified_url": false
         },
         {
-          "title": "首都医科大学附属北京同仁医院膳食科食材采购服务公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27406633.htm",
-          "published_at": "2026-09-28",
-          "priority": 1,
+          "title": "北京老年医院医用设备购置采购项目第1包第2包第9包公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27429133.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
           "was_existing_verified_url": false
         },
         {
-          "title": "中国矿业大学（北京）2026年检验科试剂招标采购项目公开招标公告（二次）",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27407839.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
+          "title": "中国医学科学院北京协和医院教学信息化综合平台采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27433208.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
         },
         {
-          "title": "中国中医科学院眼科医院手术耗材招标项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27404853.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
+          "title": "中国医学科学院肿瘤医院AI服务器(含系统服务)采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27429475.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
         },
         {
-          "title": "中国中医科学院眼科医院口腔科耗材招标公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27404849.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
+          "title": "国家卫生健康委人才交流服务中心网络设备采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27428358.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
         },
         {
-          "title": "北京市属医院2026年医用设备集中带量采购内镜组（电子鼻咽喉镜）（第二批）-招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27410155.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
+          "title": "北京大学第三医院2026年设备购置项目-66公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27427295.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
         },
         {
-          "title": "北京市属医院2026年医用设备集中带量采购内镜组（第三批）-招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27410154.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
+          "title": "北京大学第三医院国家妇产疾病临床医学研究中心生殖健康协同创新能力提升平台“两重”建设项目-2公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27427291.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
         },
         {
-          "title": "北京市和平里医院2026年中医药传承创新发展示范项目-医用设备购置公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27409130.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
+          "title": "首都医科大学附属北京口腔医院2026北京口腔医院无形资产系统采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431039.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
         },
         {
-          "title": "北京市大兴区人民医院购买放射类及超声类设备维保公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27409096.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
+          "title": "北京天坛医院医疗护航设备购置（02包）公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431035.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
         }
       ],
-      "new_verified_record_count": 10,
-      "failure_count": 0,
-      "failures": []
+      "new_verified_record_count": 7,
+      "failure_count": 3,
+      "failures": [
+        {
+          "stage": "verified_detail",
+          "market_code": "BJ",
+          "region": "北京",
+          "notice_type": "公开招标",
+          "candidate_region": "北京",
+          "title": "某单位医疗设备物资采购项目Ⅱ公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27435905.htm",
+          "error": "CcgpDetailParseError",
+          "message": "CCGP_REGISTRATION_SECTION_NOT_FOUND"
+        },
+        {
+          "stage": "verified_detail",
+          "market_code": "BJ",
+          "region": "北京",
+          "notice_type": "公开招标",
+          "candidate_region": "北京",
+          "title": "中国医学科学院肿瘤医院AI服务器(含系统服务)采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27429475.htm",
+          "error": "CcgpDetailParseError",
+          "message": "CCGP_PROJECT_NAME_NOT_FOUND"
+        },
+        {
+          "stage": "verified_detail",
+          "market_code": "BJ",
+          "region": "北京",
+          "notice_type": "公开招标",
+          "candidate_region": "北京",
+          "title": "国家卫生健康委人才交流服务中心网络设备采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27428358.htm",
+          "error": "CcgpDetailParseError",
+          "message": "CCGP_PROJECT_NAME_NOT_FOUND"
+        }
+      ]
     },
     {
       "market_code": "HE",
@@ -121,83 +145,94 @@
       "admin_code": "130000",
       "ccgp_zone_id": "13",
       "scoped_query_success_count": 10,
-      "scoped_region_mismatch_count": 0,
+      "scoped_region_mismatch_count": 1,
       "national_fallback_used": false,
-      "skipped_candidate_count": 0,
-      "skipped_candidates": [],
-      "unique_candidate_count": 16,
+      "skipped_candidate_count": 1,
+      "skipped_candidates": [
+        {
+          "stage": "candidate_classification",
+          "market_code": "HE",
+          "reason": "OUT_OF_MEDICAL_SCOPE",
+          "notice_type": "公开招标",
+          "candidate_notice_type": "公开招标公告",
+          "candidate_region": "河北",
+          "title": "河北医科大学第二医院院本部被服洗涤服务项目（三次）公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27429702.htm"
+        }
+      ],
+      "unique_candidate_count": 12,
       "selected_candidate_count": 10,
-      "selected_unseen_candidate_count": 4,
-      "selected_existing_candidate_count": 6,
+      "selected_unseen_candidate_count": 5,
+      "selected_existing_candidate_count": 5,
       "selected_candidates": [
         {
-          "title": "唐山市丰南区医院紧密型县域医共体建设项目公开招标公告（双盲评审）",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407187.htm",
-          "published_at": "2026-09-28",
+          "title": "河北省中医院中小学生脊柱侧弯防控工程项目公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27432479.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
           "was_existing_verified_url": false
         },
         {
-          "title": "唐山市第二医院综合管理服务（双盲评审）（二次）公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27406981.htm",
-          "published_at": "2026-09-28",
+          "title": "河北省中医院中小学生脊柱侧弯防控工程项目3包公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27432478.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
           "was_existing_verified_url": false
         },
         {
-          "title": "石家庄市第三医院总务库房物资采购项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27406940.htm",
-          "published_at": "2026-09-28",
+          "title": "河北省中医院中小学生脊柱侧弯防控工程项目2包公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27432420.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
           "was_existing_verified_url": false
         },
         {
-          "title": "枣强县中医医院服务能力提升项目一标段（四次）公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27406558.htm",
-          "published_at": "2026-09-28",
+          "title": "河北省特种设备监督检验研究院廊坊分院2026年弱电智能化建设项目公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27432413.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
           "was_existing_verified_url": false
         },
         {
-          "title": "赤城县人民医院服务能力提升医疗设备采购项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27411465.htm",
-          "published_at": "2026-09-28",
+          "title": "清河县中心医院布草洗涤外包管理项目（三次）公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27425996.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
+          "was_existing_verified_url": false
+        },
+        {
+          "title": "沧州市中心医院采购中小型医疗设备维保管理服务项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27433608.htm",
+          "published_at": "2026-09-30",
           "priority": 3,
           "was_existing_verified_url": true
         },
         {
-          "title": "清河县基层血液透析服务能力提升项目-医疗设备购置（二次）招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27406052.htm",
-          "published_at": "2026-09-28",
+          "title": "承德市中心医院承德市中心医院专项资金购置医疗设备采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27432474.htm",
+          "published_at": "2026-09-30",
           "priority": 3,
           "was_existing_verified_url": true
         },
         {
-          "title": "赤城县卫生健康局医疗废物安全处置、转运、医疗污水处理及在线监测系统运维项目二包（三次）公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27411470.htm",
-          "published_at": "2026-09-28",
-          "priority": 2,
+          "title": "邢台市精神卫生福利中心康复医疗设备采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431583.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
           "was_existing_verified_url": true
         },
         {
-          "title": "沧州市人民医院放射类设备维保服务项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27410283.htm",
-          "published_at": "2026-09-28",
-          "priority": 2,
+          "title": "邢台市中医医院公立医院改革与高质量发展提升购置医疗设备项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431582.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
           "was_existing_verified_url": true
         },
         {
-          "title": "秦皇岛市第一医院自动发药机公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27408822.htm",
-          "published_at": "2026-09-28",
-          "priority": 2,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "定州市人民医院随访系统管理软件采购项目招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27408275.htm",
-          "published_at": "2026-09-28",
-          "priority": 2,
+          "title": "河北省药品医疗器械检验研究院2026年第四季度实验耗材采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27428121.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
           "was_existing_verified_url": true
         }
       ],
@@ -213,87 +248,103 @@
       "scoped_query_success_count": 10,
       "scoped_region_mismatch_count": 0,
       "national_fallback_used": false,
-      "skipped_candidate_count": 0,
-      "skipped_candidates": [],
-      "unique_candidate_count": 12,
-      "selected_candidate_count": 10,
+      "skipped_candidate_count": 1,
+      "skipped_candidates": [
+        {
+          "stage": "candidate_classification",
+          "market_code": "LN",
+          "reason": "OUT_OF_MEDICAL_SCOPE",
+          "notice_type": "公开招标",
+          "candidate_notice_type": "公开招标公告",
+          "candidate_region": "辽宁",
+          "title": "沈阳市辽中区人民医院保洁服务招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27426194.htm"
+        }
+      ],
+      "unique_candidate_count": 9,
+      "selected_candidate_count": 9,
       "selected_unseen_candidate_count": 1,
-      "selected_existing_candidate_count": 9,
+      "selected_existing_candidate_count": 8,
       "selected_candidates": [
         {
-          "title": "朝阳市中心医院病房综合改造提升项目招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407403.htm",
-          "published_at": "2026-09-28",
+          "title": "辽宁省医疗保障局辽宁省医疗保障领域人工智能建设（第二部分）招标公告(JH26-210000-36814(LNZC2026-0330(1)))",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27425209.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
           "was_existing_verified_url": false
         },
         {
-          "title": "凌源市县域医共体强基工程综合能力提升项目医疗设备采购项目招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27408616.htm",
-          "published_at": "2026-09-28",
+          "title": "绥中县医共体建设项目医疗设备采购招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27435813.htm",
+          "published_at": "2026-09-30",
           "priority": 3,
           "was_existing_verified_url": true
         },
         {
-          "title": "中国医科大学附属盛京医院新生儿复合型呼吸机等采购项目（第二次）招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407394.htm",
-          "published_at": "2026-09-28",
+          "title": "辽宁中医药大学附属医院2024年医疗设备更新项目-第六包招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27435375.htm",
+          "published_at": "2026-09-30",
           "priority": 3,
           "was_existing_verified_url": true
         },
         {
-          "title": "中国医科大学附属第一医院浑南院区医技楼净化空调系统维护保养项目招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407408.htm",
-          "published_at": "2026-09-28",
+          "title": "中国医科大学附属第一医院“人工智能+”基础设施（信息中心）采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431324.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "大连理工大学附属肿瘤医院（辽宁省肿瘤医院、辽宁省肿瘤研究所）辽宁省重点实验室建设项目（第二次）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27429464.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "辽宁中医药大学附属医院2024年医疗设备更新项目-第四包（第二次）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27429333.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "苏家屯区中心医院骨科建设设备采购项目（第二次）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27429355.htm",
+          "published_at": "2026-09-30",
           "priority": 2,
           "was_existing_verified_url": true
         },
         {
-          "title": "大连市第四人民医院上下肢运动康复训练系统采购项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407388.htm",
-          "published_at": "2026-09-28",
+          "title": "营口市中心医院新建手术室设备购置第二批（第二次）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27427944.htm",
+          "published_at": "2026-09-30",
           "priority": 2,
           "was_existing_verified_url": true
         },
         {
-          "title": "大连市第三人民医院院区改造项目设备购置-眼科检查设备一批的公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27406619.htm",
-          "published_at": "2026-09-28",
-          "priority": 2,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "大连市市场监管药品安全检验检测领域设备更新项目（一）的公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27409671.htm",
-          "published_at": "2026-09-28",
-          "priority": 1,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "大连市市场监管药品安全检验检测领域设备更新项目（二）的公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27409618.htm",
-          "published_at": "2026-09-28",
-          "priority": 1,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "大连市市场监管药品安全检验检测领域设备更新项目（三）的公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27409568.htm",
-          "published_at": "2026-09-28",
-          "priority": 1,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "大连医科大学附属第二医院直线加速器采购招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27408624.htm",
-          "published_at": "2026-09-28",
+          "title": "精细化工检验检测实训中心设备采购（6）（第二次）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27435992.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
           "was_existing_verified_url": true
         }
       ],
-      "new_verified_record_count": 10,
-      "failure_count": 0,
-      "failures": []
+      "new_verified_record_count": 8,
+      "failure_count": 1,
+      "failures": [
+        {
+          "stage": "verified_detail",
+          "market_code": "LN",
+          "region": "辽宁",
+          "notice_type": "公开招标",
+          "candidate_region": "辽宁",
+          "title": "辽宁省医疗保障局辽宁省医疗保障领域人工智能建设（第二部分）招标公告(JH26-210000-36814(LNZC2026-0330(1)))",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27425209.htm",
+          "error": "CcgpDetailParseError",
+          "message": "CCGP_BID_DEADLINE_NOT_FOUND"
+        }
+      ]
     },
     {
       "market_code": "JL",
@@ -305,79 +356,79 @@
       "national_fallback_used": false,
       "skipped_candidate_count": 0,
       "skipped_candidates": [],
-      "unique_candidate_count": 14,
+      "unique_candidate_count": 13,
       "selected_candidate_count": 10,
-      "selected_unseen_candidate_count": 1,
-      "selected_existing_candidate_count": 9,
+      "selected_unseen_candidate_count": 0,
+      "selected_existing_candidate_count": 10,
       "selected_candidates": [
         {
-          "title": "辽源市政府集中采购中心关于辽源市人民医院高质量发展建设项目的公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407994.htm",
-          "published_at": "2026-09-28",
+          "title": "吉林大学中日联谊医院微生物基因测序系统采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27427293.htm",
+          "published_at": "2026-09-30",
+          "priority": 3,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "吉林大学口腔医院设备购置非财政拨款项目（重点专科项目第三批：手术显微镜（根管治疗显微镜）等）公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27427455.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "吉林大学中日联谊医院智能骨科手术导航系统采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27427083.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "吉林大学第二医院肺功能仪采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27424322.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "吉林市政府采购中心关于吉林市妇产医院购置妇科疗区设备宫腔镜和腹腔镜系统项目的公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431839.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": true
+        },
+        {
+          "title": "吉林大学口腔医院医疗楼诊室就医环境设施改造项目（电诊室等科室）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27427527.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
-          "was_existing_verified_url": false
-        },
-        {
-          "title": "吉林大学第一医院血液透析机设备采购项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27408035.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
           "was_existing_verified_url": true
         },
         {
-          "title": "吉林大学第一医院血液透析滤过机设备采购项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27407993.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
+          "title": "吉林大学中日联谊医院互联网2G专线租赁服务二次公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27425196.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
           "was_existing_verified_url": true
         },
         {
-          "title": "吉林大学第一医院72套电子内窥镜类设备的维保服务项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27407179.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
+          "title": "吉林大学中日联谊医院彩超采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27424134.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
           "was_existing_verified_url": true
         },
         {
-          "title": "吉林大学中日联谊医院连续性血液净化设备采购项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27406368.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
+          "title": "吉林大学中日联谊医院移动彩超采购项目公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260930_27424132.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
           "was_existing_verified_url": true
         },
         {
-          "title": "吉林大学第一医院医用磁共振成像系统的维保服务项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27406355.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "吉林省卫生健康委员会-吉林省2024年紧密型县域医共体设备更新项目（第一标段）-彩色多普勒超声诊断仪（5次招标）",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27409464.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "吉林恒源建设有限公司关于舒兰市公立医院高质量发展项目（一标段：医学影像诊断资源共享中心）的公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27405564.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "吉林大学第一医院肿瘤专业医疗质量控制管理平台采购项目公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27408268.htm",
-          "published_at": "2026-09-28",
-          "priority": 2,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "吉林大学第一医院第一手术室增建工程（二次）公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27408265.htm",
-          "published_at": "2026-09-28",
-          "priority": 2,
+          "title": "吉林省吉程建设工程项目管理咨询有限公司关于洮南市第二人民医院取暖购煤项目的公开招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431372.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
           "was_existing_verified_url": true
         }
       ],
@@ -390,108 +441,119 @@
       "market_name": "黑龙江",
       "admin_code": "230000",
       "ccgp_zone_id": "23",
-      "scoped_query_success_count": 9,
+      "scoped_query_success_count": 10,
       "scoped_region_mismatch_count": 0,
       "national_fallback_used": false,
-      "skipped_candidate_count": 0,
-      "skipped_candidates": [],
-      "unique_candidate_count": 11,
+      "skipped_candidate_count": 2,
+      "skipped_candidates": [
+        {
+          "stage": "candidate_classification",
+          "market_code": "HL",
+          "reason": "NON_COMPETITIVE_SINGLE_SOURCE",
+          "notice_type": "公开招标",
+          "candidate_notice_type": "公开招标公告",
+          "candidate_region": "黑龙江",
+          "title": "哈尔滨医科大学附属肿瘤医院蛇牌3D光源维修服务单一来源公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27425776.htm"
+        },
+        {
+          "stage": "candidate_classification",
+          "market_code": "HL",
+          "reason": "NON_COMPETITIVE_SINGLE_SOURCE",
+          "notice_type": "公开招标",
+          "candidate_notice_type": "公开招标公告",
+          "candidate_region": "黑龙江",
+          "title": "哈尔滨医科大学附属肿瘤医院3M环氧乙烷灭菌器维保(二次)单一来源公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27425788.htm"
+        }
+      ],
+      "unique_candidate_count": 25,
       "selected_candidate_count": 10,
-      "selected_unseen_candidate_count": 0,
-      "selected_existing_candidate_count": 10,
+      "selected_unseen_candidate_count": 10,
+      "selected_existing_candidate_count": 0,
       "selected_candidates": [
         {
-          "title": "北大荒集团总医院第三批医疗设备购置项目一包公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260928_27406687.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "牡丹江市食品药品检验检测中心（牡丹江市药品不良反应监测中心）2026年食品药品检验耗材招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27409085.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "哈尔滨市第五医院黑龙江省运动系统创伤及组织修复技术能力提升示范项目26-27年度医疗设备采购(二次)招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407163.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "哈尔滨医科大学附属第一医院色素浓度图分析仪（肝脏储备功能分析系统）、静脉腔内射频发生器、机械血栓切除系统、手术器械采购项目(四次)招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407130.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "哈尔滨医科大学附属第二医院单光子发射式计算机断层扫描仪-X线计算机断层扫描仪（SPECT-CT）(五次)招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27406578.htm",
-          "published_at": "2026-09-28",
-          "priority": 3,
-          "was_existing_verified_url": true
-        },
-        {
-          "title": "黑河市爱辉区卫生健康局西兴社区卫生服务中心设备采购项目招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27408001.htm",
-          "published_at": "2026-09-28",
+          "title": "大兴安岭地区人民医院急诊医学临床信息管理系统招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431889.htm",
+          "published_at": "2026-09-30",
           "priority": 2,
-          "was_existing_verified_url": true
+          "was_existing_verified_url": false
         },
         {
-          "title": "佳木斯市结核病医院公立医院改革与高质量发展提升项目智慧医院建设工程-智慧医院生命体征数据中心系统软硬件采购招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407543.htm",
-          "published_at": "2026-09-28",
+          "title": "嘉荫县人民医院黑龙江省伊春市嘉荫县县域医共体五大共享中心改造及相关设施设备购置项目（设施设备）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27430737.htm",
+          "published_at": "2026-09-30",
           "priority": 2,
-          "was_existing_verified_url": true
+          "was_existing_verified_url": false
         },
         {
-          "title": "哈尔滨医科大学附属第一医院脊柱外科手术导航系统采购项目(四次)招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407475.htm",
-          "published_at": "2026-09-28",
+          "title": "黑龙江中医药大学附属第一医院肌电诱发电位仪购置招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27428959.htm",
+          "published_at": "2026-09-30",
           "priority": 2,
-          "was_existing_verified_url": true
+          "was_existing_verified_url": false
         },
         {
-          "title": "北大荒集团北安医院医疗专用设备购置项目(数字减影血管造影机）二次公开招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/zygg/gkzb/202609/t20260927_27404621.htm",
-          "published_at": "2026-09-27",
+          "title": "佳木斯市中医医院公立医院改革与高质量发展（互联网医院项目）自助医保挂号缴费查询系统及病案归档系统采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27425946.htm",
+          "published_at": "2026-09-30",
           "priority": 2,
-          "was_existing_verified_url": true
+          "was_existing_verified_url": false
         },
         {
-          "title": "黑龙江省疾病预防控制中心黑龙江省传染病监测预警与应急指挥能力提升信息化建设项目信息化监理服务(三次)招标公告",
-          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260928_27407798.htm",
-          "published_at": "2026-09-28",
+          "title": "佳木斯市中医医院公立医院改革与高质量发展（互联网医院项目）智慧运营管理系统采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27425747.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
+        },
+        {
+          "title": "黑龙江省卫生健康委员会县域医共体设备更新经颅多普勒采购项目(三次)招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27424904.htm",
+          "published_at": "2026-09-30",
+          "priority": 2,
+          "was_existing_verified_url": false
+        },
+        {
+          "title": "大庆市卫生健康委员会大庆市120院前急救服务能力提升项目(二次)招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27431100.htm",
+          "published_at": "2026-09-30",
           "priority": 1,
-          "was_existing_verified_url": true
+          "was_existing_verified_url": false
+        },
+        {
+          "title": "安达市医院后勤保障服务采购项目招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27429620.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
+          "was_existing_verified_url": false
+        },
+        {
+          "title": "黑龙江省新建监狱新建监狱全自动尿液分析系统等5种医疗仪器项目采购招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27424622.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
+          "was_existing_verified_url": false
+        },
+        {
+          "title": "黑龙江省质量监督检测研究院2026年度“双新建设”食品领域检验检测设备更新项目（六）招标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27424360.htm",
+          "published_at": "2026-09-30",
+          "priority": 1,
+          "was_existing_verified_url": false
         }
       ],
       "new_verified_record_count": 10,
-      "failure_count": 1,
-      "failures": [
-        {
-          "stage": "scoped_discovery",
-          "market_code": "HL",
-          "region": "黑龙江",
-          "keyword": "检验",
-          "notice_type": "竞争性磋商",
-          "error": "TimeoutError",
-          "message": "The read operation timed out"
-        }
-      ]
+      "failure_count": 0,
+      "failures": []
     }
   ],
   "national_fallback_query_success_count": 0,
   "national_fallback_failure_count": 0,
   "national_fallback_failures": [],
-  "existing_record_count": 707,
-  "new_verified_record_count": 50,
-  "merged_record_count": 716,
+  "existing_record_count": 818,
+  "new_verified_record_count": 45,
+  "merged_record_count": 836,
   "policy": {
     "business_market_is_explicit_not_geolocated": true,
     "market_admin_codes_are_validated_against_configured_ccgp_zone": true,

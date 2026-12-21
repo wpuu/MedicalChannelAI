@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 from vercel.functions import RuntimeCache
 from vercel.queue import send
 
+from collector_audit import emit_collector_audit
+
 from collector_incremental import scan_bucket_id
 from collector_incremental_scheduler import (
     SCHEDULED_INCREMENTAL_SOURCES,
@@ -142,6 +144,31 @@ def _migration_recovery_running_stages_are_stale(
     return True
 
 
+def _prior_day_cycle_is_stale(state: object, active: object, *, local_date: str, now: datetime) -> bool:
+    if not isinstance(state, dict):
+        return False
+    state_date = str(state.get("local_date") or "")
+    if not state_date or state_date >= local_date:
+        return False
+    if active_cycle_id(active) is not None and (
+        not isinstance(active, dict) or active.get("local_date") != state_date
+    ):
+        return False
+    running = [item for item in state.get("stages", {}).values()
+               if isinstance(item, dict) and item.get("status") == "RUNNING"]
+    if not running:
+        return False
+    for item in running:
+        try:
+            started = datetime.fromisoformat(str(item.get("started_at") or "").replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        # Wait longer than the 300s worker budget even across midnight.
+        if started.tzinfo is None or now - started < timedelta(minutes=30):
+            return False
+    return True
+
+
 def _activate_cycle(
     cache: RuntimeCache,
     *,
@@ -151,11 +178,13 @@ def _activate_cycle(
     source: str,
 ) -> None:
     current_state = cache.get(META_KEY)
-    if cycle_has_running_stage(current_state) and not _migration_recovery_running_stages_are_stale(
+    if (cycle_has_running_stage(current_state) and not _migration_recovery_running_stages_are_stale(
         current_state,
         local_date=local_date,
         now=now,
-    ):
+    ) and not _prior_day_cycle_is_stale(
+        current_state, cache.get(ACTIVE_CYCLE_KEY), local_date=local_date, now=now
+    )):
         raise CollectorStartConflict("COLLECTOR_CYCLE_ALREADY_RUNNING")
 
     active = {
@@ -175,19 +204,76 @@ def _activate_cycle(
         raise RuntimeError("COLLECTOR_ACTIVE_CYCLE_READBACK_FAILED")
 
 
+HOSPITAL_RECOVERY_SUFFIX = ":hospital-recovery-v1"
+RECOVERABLE_CCGP_ERRORS = (
+    "CCGP_PUBLISH_GATE:ALL_DISCOVERY_QUERIES_FAILED",
+    "CCGP_UPSTREAM_ACCESS_RESTRICTED:",
+)
+
+
+def _eligible_hospital_resume(cache: RuntimeCache, local_date: str) -> bool:
+    """Allow only exhausted CCGP unavailability to resume independent sources."""
+    state = cache.get(META_KEY)
+    if not isinstance(state, dict) or state.get("local_date") != local_date:
+        return False
+    stages = state.get("stages")
+    if not isinstance(stages, dict) or set(stages) != {"ccgp"}:
+        return False
+    ccgp = stages["ccgp"]
+    if not isinstance(ccgp, dict) or ccgp.get("status") != "FAILED":
+        return False
+    if int(ccgp.get("attempt_count") or 0) < 2:
+        return False
+    reason = str(ccgp.get("error_message") or "")
+    return any(reason.startswith(prefix) for prefix in RECOVERABLE_CCGP_ERRORS)
+
+
 async def _enqueue_start(source: str) -> tuple[str, str, str, int]:
     now = datetime.now(timezone.utc)
     local_date = now.astimezone(SHANGHAI).date().isoformat()
 
     cache = RuntimeCache()
-    cycle_id = _recovery_cycle_id(cache, local_date) or f"prod:{local_date}"
-    _activate_cycle(
-        cache,
-        cycle_id=cycle_id,
-        now=now,
-        local_date=local_date,
-        source=source,
+    current_lease = cache.get(ACTIVE_CYCLE_KEY)
+    existing_id = active_cycle_id(current_lease)
+    same_day_lease = (
+        existing_id is not None
+        and isinstance(current_lease, dict)
+        and current_lease.get("local_date") == local_date
     )
+    # The prior enqueue may have timed out after writing the daily lease but
+    # before receiving a Queue message ID. Re-sending the SAME idempotency key
+    # is safe only when not a single stage has begun; never reset state or
+    # retry a rate-limited source that has already started.
+    resume_unstarted = False
+    if same_day_lease:
+        state = cache.get(META_KEY)
+        stages = (
+            state.get("stages") if isinstance(state, dict)
+            and state.get("local_date") == local_date else {}
+        )
+        if (
+            existing_id != f"prod:{local_date}"
+            or cycle_has_running_stage(state)
+            or not isinstance(stages, dict)
+            or len(stages) > 0
+        ):
+            raise CollectorStartConflict("COLLECTOR_CYCLE_ALREADY_RUNNING")
+        resume_unstarted = True
+
+    resume_hospitals = False if resume_unstarted else _eligible_hospital_resume(cache, local_date)
+    cycle_id = (
+        f"prod:{local_date}" if resume_unstarted
+        else (f"prod:{local_date}{HOSPITAL_RECOVERY_SUFFIX}" if resume_hospitals
+              else (_recovery_cycle_id(cache, local_date) or f"prod:{local_date}"))
+    )
+    if not resume_unstarted:
+        _activate_cycle(
+            cache,
+            cycle_id=cycle_id,
+            now=now,
+            local_date=local_date,
+            source=source,
+        )
 
     # Deep collection owns the authoritative mutation lease from this point.
     # If an incremental invocation was already in flight, delay the first deep
@@ -198,14 +284,15 @@ async def _enqueue_start(source: str) -> tuple[str, str, str, int]:
         if active_incremental_id(cache.get(INCREMENTAL_ACTIVE_KEY)) is not None
         else 0
     )
+    message = {
+        "schema_version": "0.1", "stage": "ccgp",
+        "cycle_as_of": now.isoformat(), "cycle_id": cycle_id,
+    }
+    if resume_hospitals:
+        message["recovery_mode"] = "CCGP_UNAVAILABLE_HOSPITAL_CONTINUATION"
     message_id = await send(
         QUEUE_TOPIC_NAME,
-        {
-            "schema_version": "0.1",
-            "stage": "ccgp",
-            "cycle_as_of": now.isoformat(),
-            "cycle_id": cycle_id,
-        },
+        message,
         retention=MESSAGE_RETENTION,
         delay=delay_seconds,
         idempotency_key=f"{QUEUE_TOPIC_NAME}:{cycle_id}:ccgp",
@@ -268,6 +355,12 @@ class handler(BaseHTTPRequestHandler):
         allowed, trigger_source = _authorized(self)
         if not allowed:
             return self._send_json(403, {"error": "COLLECTOR_TRIGGER_FORBIDDEN"})
+
+        if os.environ.get("VERCEL_ENV") == "preview" or (
+            os.environ.get("VERCEL") == "1" and os.environ.get("VERCEL_ENV") != "production"
+        ):
+            self._send_json(409, {"error": "COLLECTOR_TRIGGER_DISABLED_OUTSIDE_PRODUCTION"})
+            return
 
         query = _request_query(self)
         mode = _first_query(query, "mode")
@@ -351,6 +444,13 @@ class handler(BaseHTTPRequestHandler):
         except CollectorStartConflict:
             return self._send_json(409, {"error": "COLLECTOR_CYCLE_ALREADY_RUNNING"})
         except Exception as exc:
+            now = datetime.now(timezone.utc)
+            local_date = now.astimezone(SHANGHAI).date().isoformat()
+            emit_collector_audit(
+                cycle_id=f"prod:{local_date}", cycle_as_of=now.isoformat(),
+                stage="trigger", status="FAILED", outcome="QUEUE_START_FAILED",
+                error_code="QUEUE_START_FAILED",
+            )
             return self._send_json(
                 503,
                 {
@@ -360,6 +460,10 @@ class handler(BaseHTTPRequestHandler):
                 },
             )
 
+        emit_collector_audit(
+            cycle_id=cycle_id, cycle_as_of=datetime.now(timezone.utc).isoformat(),
+            stage="trigger", status="COMPLETED", outcome="QUEUED",
+        )
         self._send_json(
             202,
             {
@@ -369,7 +473,8 @@ class handler(BaseHTTPRequestHandler):
                 "collector": {
                     "action": "QUEUED",
                     "execution_plane": "VERCEL_QUEUE_V2",
-                    "mode": "DEEP_DAILY",
+                    "mode": ("DEEP_DAILY_HOSPITAL_RECOVERY"
+                             if cycle_id.endswith(HOSPITAL_RECOVERY_SUFFIX) else "DEEP_DAILY"),
                     "local_date": local_date,
                     "cycle_id": cycle_id,
                     "stage": "ccgp",

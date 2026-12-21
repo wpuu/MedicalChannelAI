@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from vercel.functions import RuntimeCache
-from vercel.queue import send
+from vercel.queue import DuplicateIdempotencyKeyError, send
 
 import collector_incremental_runtime as incremental_runtime
 import collector_runtime as runtime
@@ -45,6 +46,14 @@ STAGE_ORDER = runtime.STAGE_ORDER
 
 MESSAGE_RETENTION = timedelta(hours=24)
 NEXT_STAGE_DELAY_SECONDS = 2
+CCGP_LOCAL_READBACK_DELAYS = (0.25, 0.75, 2.0)
+CCGP_LOCAL_RECOVERY_MODE = "CCGP_LOCAL_STATE_RECOVERY_V1"
+CCGP_LOCAL_RECOVERY_AUDIT_STAGE = "ccgp_recovery"
+CCGP_LOCAL_RECOVERY_DELAY_SECONDS = 20
+
+
+class CollectorLocalRecoveryEnqueueError(RuntimeError):
+    code = "COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED"
 
 
 def _parse_cycle_as_of(payload: dict[str, Any]) -> datetime | None:
@@ -119,8 +128,39 @@ def _write_chain_state(
     )
 
 
+async def _send_with_idempotency(
+    topic: str,
+    payload: dict[str, Any],
+    *,
+    retention: timedelta,
+    delay: int | timedelta,
+    idempotency_key: str,
+    operation: str,
+) -> Any:
+    """Publish deterministic same-key payloads; a duplicate is already accepted.
+
+    Only call this helper where the idempotency key uniquely determines the
+    exact payload. Other Queue errors must propagate so the existing delivery
+    retry policy can retry them.
+    """
+    try:
+        return await send(
+            topic,
+            payload,
+            retention=retention,
+            delay=delay,
+            idempotency_key=idempotency_key,
+        )
+    except DuplicateIdempotencyKeyError:
+        print(
+            f"COLLECTOR_QUEUE_IDEMPOTENCY_DUPLICATE_ACCEPTED:{operation}",
+            flush=True,
+        )
+        return None
+
+
 async def _enqueue_stage(*, stage: str, cycle_as_of: datetime, cycle_id: str) -> str:
-    message_id = await send(
+    message_id = await _send_with_idempotency(
         QUEUE_TOPIC_NAME,
         {
             "schema_version": "0.1",
@@ -131,8 +171,9 @@ async def _enqueue_stage(*, stage: str, cycle_as_of: datetime, cycle_id: str) ->
         retention=MESSAGE_RETENTION,
         delay=NEXT_STAGE_DELAY_SECONDS if stage != "ccgp" else 0,
         idempotency_key=f"{QUEUE_TOPIC_NAME}:{cycle_id}:{stage}",
+        operation=f"STAGE_{stage.upper()}",
     )
-    return str(message_id)
+    return str(message_id) if message_id is not None else "accepted-or-deduplicated"
 
 
 async def _enqueue_incremental_tick(tick: IncrementalTick, *, now: datetime) -> str:
@@ -357,34 +398,295 @@ async def _start_intraday_chain_after_deep() -> None:
     )
 
 
-async def process_collector_payload(payload: dict[str, Any]) -> None:
+async def _continue_failed_ccgp_at_hospitals(*, stage: str, cycle_id: str,
+                                            cycle_as_of: datetime) -> None:
+    # Signed Queue message from CRON_SECRET-authenticated trigger; no upstream
+    # CCGP request is performed in this recovery branch.
+    local_date = cycle_as_of.astimezone(TICK_SHANGHAI).date().isoformat()
+    if stage != "ccgp" or cycle_id != f"prod:{local_date}:hospital-recovery-v1":
+        raise RuntimeError("COLLECTOR_HOSPITAL_RECOVERY_PAYLOAD_REJECTED")
+    cache = RuntimeCache()
+    state = cache.get(META_KEY)
+    if not isinstance(state, dict) or state.get("local_date") != local_date:
+        raise RuntimeError("COLLECTOR_HOSPITAL_RECOVERY_STATE_MISSING")
+    ccgp = (state.get("stages") or {}).get("ccgp")
+    if not isinstance(ccgp, dict):
+        raise RuntimeError("COLLECTOR_HOSPITAL_RECOVERY_CCGP_MISSING")
+    reason = str(ccgp.get("error_message") or "")
+    permitted = (ccgp.get("status") == "FAILED"
+                 and int(ccgp.get("attempt_count") or 0) >= 2
+                 and (reason.startswith("CCGP_PUBLISH_GATE:ALL_DISCOVERY_QUERIES_FAILED")
+                      or reason.startswith("CCGP_UPSTREAM_ACCESS_RESTRICTED:")))
+    already_skipped = (ccgp.get("status") == "SKIPPED"
+                       and (ccgp.get("result") or {}).get("source_status") == "UNAVAILABLE")
+    if permitted:
+        if not runtime.quarantine_unavailable_source(
+            stage="ccgp", local_date=local_date, error=reason
+        ):
+            raise RuntimeError("COLLECTOR_HOSPITAL_RECOVERY_QUARANTINE_UNCONFIRMED")
+    elif not already_skipped:
+        raise RuntimeError("COLLECTOR_HOSPITAL_RECOVERY_UNSAFE_CCGP_STATE")
+    checked = cache.get(META_KEY)
+    if not isinstance(checked, dict) or checked.get("local_date") != local_date:
+        raise RuntimeError("COLLECTOR_HOSPITAL_RECOVERY_READBACK_MISSING")
+    stages = checked.get("stages") or {}
+    if any((stages.get(n) or {}).get("status") != "SKIPPED"
+           for n in ("ccgp", "event1", "event2", "event3", "event4", "event5", "event6")):
+        raise RuntimeError("COLLECTOR_HOSPITAL_RECOVERY_READBACK_INCOMPLETE")
+    if "tjmugh" not in stages:
+        if _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
+            await _enqueue_stage(stage="tjmugh", cycle_as_of=cycle_as_of, cycle_id=cycle_id)
+
+
+def _collector_audit_result(
+    *,
+    status: str,
+    outcome: str,
+    error_code: str | None = None,
+    response: dict[str, Any] | None = None,
+    new_verified_record_count: int | None = None,
+) -> dict[str, Any]:
+    response = response if isinstance(response, dict) else {}
+    nested = response.get("result")
+    nested = nested if isinstance(nested, dict) else {}
+    count = (
+        new_verified_record_count
+        if new_verified_record_count is not None
+        else nested.get("new_verified_record_count")
+    )
+    attempts = response.get("attempt_count")
+    return {
+        "audit_status": status,
+        "audit_outcome": outcome,
+        "audit_error_code": error_code,
+        "audit_attempt_count": attempts if type(attempts) is int else None,
+        "audit_new_verified_record_count": count if type(count) is int else None,
+    }
+
+
+def _explicit_ccgp_restriction(error: object) -> str | None:
+    """Never turn generic stage, parsing or integrity errors into recovery."""
+    prefix = "CCGP_UPSTREAM_ACCESS_RESTRICTED:"
+    if not isinstance(error, str) or not error.startswith(prefix):
+        return None
+    reason = error.removeprefix(prefix)
+    return reason if reason in runtime.UPSTREAM_ACCESS_RESTRICTIONS else None
+
+
+def _primary_ccgp_cycle(cycle_id: str, cycle_as_of: datetime) -> bool:
+    day = cycle_as_of.astimezone(TICK_SHANGHAI).date().isoformat()
+    return cycle_id == f"prod:{day}"
+
+
+def _matching_local_state(cache: RuntimeCache, cycle_as_of: datetime) -> dict[str, Any] | None:
+    state = runtime.load_status(cache)
+    day = cycle_as_of.astimezone(TICK_SHANGHAI).date().isoformat()
+    if not isinstance(state, dict) or state.get("local_date") != day:
+        return None
+    try:
+        recorded = datetime.fromisoformat(str(state.get("cycle_as_of") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if recorded.tzinfo is None or recorded != cycle_as_of:
+        return None
+    return state if isinstance(state.get("stages"), dict) else None
+
+
+async def _defer_ccgp_local_recovery(
+    *, cycle_id: str, cycle_as_of: datetime, restriction: str,
+) -> dict[str, Any]:
+    """One idempotent recovery delivery, using the existing mutation lease."""
+    code = "CCGP_" + restriction
+    if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
+        return _collector_audit_result(
+            status="FAILED", outcome="RECOVERY_SUPERSEDED", error_code=code,
+            response={"attempt_count": 1}, new_verified_record_count=0,
+        )
+    try:
+        await _send_with_idempotency(
+            QUEUE_TOPIC_NAME,
+            {
+                "schema_version": "0.1",
+                "stage": "ccgp",
+                "cycle_id": cycle_id,
+                "cycle_as_of": cycle_as_of.isoformat(),
+                "recovery_mode": CCGP_LOCAL_RECOVERY_MODE,
+                "restriction": restriction,
+            },
+            retention=MESSAGE_RETENTION,
+            delay=CCGP_LOCAL_RECOVERY_DELAY_SECONDS,
+            idempotency_key=f"{QUEUE_TOPIC_NAME}:{cycle_id}:ccgp-local-recovery-v1",
+            operation="CCGP_LOCAL_RECOVERY",
+        )
+        outcome = "RECOVERY_QUEUED"
+    except Exception as exc:
+        # Queue acceptance can be ambiguous. Raise so the existing Queue retry
+        # redelivers this original message; its retry reuses the same idempotency
+        # key and the preflight guard never probes the CCGP upstream again.
+        print(f"COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED:{type(exc).__name__}", flush=True)
+        raise CollectorLocalRecoveryEnqueueError(
+            "COLLECTOR_LOCAL_RECOVERY_ENQUEUE_UNCONFIRMED"
+        ) from exc
+    return _collector_audit_result(
+        status="FAILED", outcome="RECOVERY_QUEUED", error_code=code,
+        response={"attempt_count": 1}, new_verified_record_count=0,
+    )
+
+
+async def _process_ccgp_local_recovery(
+    *, stage: str, cycle_id: str, cycle_as_of: datetime, restriction: object,
+) -> dict[str, Any]:
+    # No invocation of runtime.run_stage or an upstream HTTP fetch in this lane.
+    if (stage != "ccgp" or not _primary_ccgp_cycle(cycle_id, cycle_as_of)
+            or not isinstance(restriction, str)
+            or restriction not in runtime.UPSTREAM_ACCESS_RESTRICTIONS):
+        raise RuntimeError("COLLECTOR_LOCAL_RECOVERY_PAYLOAD_REJECTED")
+    expected = "CCGP_UPSTREAM_ACCESS_RESTRICTED:" + restriction
+    day = cycle_as_of.astimezone(TICK_SHANGHAI).date().isoformat()
+    related = ("ccgp", "event1", "event2", "event3", "event4", "event5", "event6")
+    quarantine_written = False
+    # Four bounded local checks after the one delayed delivery. The last read
+    # after a successful quarantine write must independently confirm all skips.
+    for delay in (0.0, *CCGP_LOCAL_READBACK_DELAYS):
+        if delay:
+            await asyncio.sleep(delay)
+        if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
+            return _collector_audit_result(
+                status="FAILED", outcome="RECOVERY_SUPERSEDED",
+                error_code="COLLECTOR_LOCAL_RECOVERY_SUPERSEDED",
+            )
+        state = _matching_local_state(RuntimeCache(), cycle_as_of)
+        if state is None:
+            continue
+        stages = state["stages"]
+        ccgp = stages.get("ccgp")
+        if not isinstance(ccgp, dict):
+            continue
+        step_status = ccgp.get("status")
+        if step_status not in {"FAILED", "SKIPPED"}:
+            continue
+        if (ccgp.get("attempt_count") != 1
+                or ccgp.get("error_message") != expected):
+            raise RuntimeError("COLLECTOR_LOCAL_RECOVERY_FAILURE_MISMATCH")
+        if step_status == "FAILED":
+            if set(stages) != {"ccgp"}:
+                raise RuntimeError("COLLECTOR_LOCAL_RECOVERY_UNSAFE_STAGE_STATE")
+            if not quarantine_written:
+                quarantine_written = runtime.quarantine_unavailable_source(
+                    stage="ccgp", local_date=day, error=expected
+                )
+                if quarantine_written:
+                    # Do not enqueue on the strength of a write alone.
+                    state = _matching_local_state(RuntimeCache(), cycle_as_of)
+                    stages = state["stages"] if state is not None else {}
+                    ccgp = stages.get("ccgp") or {}
+        if (ccgp.get("status") == "SKIPPED"
+                and ccgp.get("attempt_count") == 1
+                and ccgp.get("error_message") == expected
+                and (ccgp.get("result") or {}).get("source_status") == "UNAVAILABLE"
+                and all(isinstance(stages.get(name), dict)
+                        and stages[name].get("status") == "SKIPPED"
+                        for name in related)):
+            if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
+                return _collector_audit_result(
+                    status="FAILED", outcome="RECOVERY_SUPERSEDED",
+                    error_code="COLLECTOR_LOCAL_RECOVERY_SUPERSEDED",
+                )
+            if "tjmugh" not in stages:
+                # Native Queue retries only this local recovery message if the
+                # hospital handoff fails. _enqueue_stage already deduplicates.
+                await _enqueue_stage(stage="tjmugh", cycle_as_of=cycle_as_of, cycle_id=cycle_id)
+            return _collector_audit_result(
+                status="COMPLETED", outcome="LOCAL_RECOVERY_ISOLATED",
+                error_code="SOURCE_UNAVAILABLE", response={"attempt_count": 1},
+                new_verified_record_count=0,
+            )
+    # Keep the same-day mutation lease until its normal expiry. Releasing it
+    # could let another same-day trigger start a fresh CCGP probe after recovery
+    # failed to confirm local state. The next business date can replace the lease.
+    return _collector_audit_result(
+        status="FAILED", outcome="LOCAL_RECOVERY_UNCONFIRMED",
+        error_code="COLLECTOR_LOCAL_RECOVERY_UNCONFIRMED",
+        response={"attempt_count": 1}, new_verified_record_count=0,
+    )
+
+
+async def process_collector_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(payload, dict) or payload.get("schema_version") != "0.1":
-        return
+        return None
 
     if _is_incremental_tick_payload(payload):
         await _process_incremental_tick_payload(payload)
-        return
+        return None
 
     if _is_incremental_payload(payload):
         _process_incremental_payload(payload)
-        return
+        return None
 
     stage = str(payload.get("stage") or "").strip().lower()
     cycle_id = str(payload.get("cycle_id") or "").strip()
     cycle_as_of = _parse_cycle_as_of(payload)
     if stage not in STAGE_ORDER or not cycle_id or cycle_as_of is None:
-        return
+        return None
+
+    if payload.get("recovery_mode") == CCGP_LOCAL_RECOVERY_MODE:
+        return await _process_ccgp_local_recovery(
+            stage=stage, cycle_id=cycle_id, cycle_as_of=cycle_as_of,
+            restriction=payload.get("restriction"),
+        )
 
     if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
-        return
+        return _collector_audit_result(status="COMPLETED", outcome="STALE_CYCLE_IGNORED")
+
+    if payload.get("recovery_mode") == "CCGP_UNAVAILABLE_HOSPITAL_CONTINUATION":
+        await _continue_failed_ccgp_at_hospitals(
+            stage=stage, cycle_id=cycle_id, cycle_as_of=cycle_as_of
+        )
+        return _collector_audit_result(
+            status="COMPLETED", outcome="SKIPPED",
+            error_code="SOURCE_UNAVAILABLE", new_verified_record_count=0,
+        )
+
+    # A redelivery of the original daily message may see its first source
+    # attempt already failed. Do not run the upstream again for a known access
+    # restriction; reuse the same local-recovery idempotency key instead.
+    if stage == "ccgp" and _primary_ccgp_cycle(cycle_id, cycle_as_of):
+        prior_state = _matching_local_state(RuntimeCache(), cycle_as_of)
+        prior = (prior_state["stages"].get("ccgp") if prior_state is not None else None)
+        if isinstance(prior, dict):
+            restriction = _explicit_ccgp_restriction(prior.get("error_message"))
+            if prior.get("status") == "FAILED" and restriction is not None:
+                if prior.get("attempt_count") == 1 and set(prior_state["stages"]) == {"ccgp"}:
+                    return await _defer_ccgp_local_recovery(
+                        cycle_id=cycle_id, cycle_as_of=cycle_as_of, restriction=restriction
+                    )
+                return _collector_audit_result(
+                    status="FAILED", outcome="RESTRICTED_SOURCE_NO_REPROBE",
+                    error_code="CCGP_" + restriction,
+                )
+            if prior.get("status") == "RUNNING":
+                # The prior attempt may have reached the upstream. No blindly
+                # repeated probe while that attempt's outcome is unconfirmed.
+                return _collector_audit_result(
+                    status="FAILED", outcome="PRIOR_ATTEMPT_UNCONFIRMED",
+                    error_code="CCGP_PRIOR_ATTEMPT_UNCONFIRMED",
+                )
 
     status, result = runtime.run_stage(stage, now=cycle_as_of)
     action = str(result.get("action") or "")
-    if status == 200 and action in {"COMPLETED", "ALREADY_COMPLETED_TODAY"}:
+    if status == 200 and action in {"COMPLETED", "ALREADY_COMPLETED_TODAY", "SKIPPED_SOURCE_UNAVAILABLE", "ALREADY_SKIPPED_TODAY"}:
+        skipped = action in {"SKIPPED_SOURCE_UNAVAILABLE", "ALREADY_SKIPPED_TODAY"}
+        audit_result = _collector_audit_result(
+            status="COMPLETED",
+            outcome="SKIPPED" if skipped else action,
+            error_code="SOURCE_UNAVAILABLE" if skipped else None,
+            response=result,
+            new_verified_record_count=0 if skipped else None,
+        )
         next_stage = _next_stage(stage)
         if next_stage is not None:
             if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
-                return
+                return audit_result
             await _enqueue_stage(stage=next_stage, cycle_as_of=cycle_as_of, cycle_id=cycle_id)
         else:
             # The completed deep cycle is authoritative for every source. Any
@@ -393,11 +695,71 @@ async def process_collector_payload(payload: dict[str, Any]) -> None:
             incremental_runtime.clear_incremental_pending(RuntimeCache())
             await _start_intraday_chain_after_deep()
             _release_active_cycle_if_owned(cycle_id)
-        return
+        return audit_result
 
     error = str(result.get("error") or result.get("error_code") or "UNKNOWN")
+    restricted_ccgp = (
+        status == 503
+        and (stage == "ccgp" or stage.startswith("event"))
+        and error.startswith("CCGP_UPSTREAM_ACCESS_RESTRICTED:")
+    )
+    if status == 503:
+        local_date = cycle_as_of.astimezone(TICK_SHANGHAI).date().isoformat()
+        quarantined = runtime.quarantine_unavailable_source(
+            stage=stage, local_date=local_date, error=error
+        )
+        if restricted_ccgp and not quarantined:
+            for delay in CCGP_LOCAL_READBACK_DELAYS:
+                await asyncio.sleep(delay)
+                if not _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
+                    return _collector_audit_result(
+                        status="FAILED", outcome="QUARANTINE_UNCONFIRMED",
+                        error_code="COLLECTOR_QUARANTINE_UNCONFIRMED",
+                        response=result, new_verified_record_count=0,
+                    )
+                quarantined = runtime.quarantine_unavailable_source(
+                    stage=stage, local_date=local_date, error=error
+                )
+                if quarantined:
+                    break
+        if quarantined:
+            next_stage = (
+                "tjmugh" if stage == "ccgp" or stage.startswith("event")
+                else _next_stage(stage)
+            )
+            if next_stage and _active_cycle_matches(cycle_id, cycle_as_of=cycle_as_of):
+                await _enqueue_stage(
+                    stage=next_stage, cycle_as_of=cycle_as_of, cycle_id=cycle_id
+                )
+            return _collector_audit_result(
+                status="COMPLETED", outcome="SKIPPED",
+                error_code="SOURCE_UNAVAILABLE",
+                response=result, new_verified_record_count=0,
+            )
+
     if status == 409 and "COLLECTOR_STAGE_RETRY_LIMIT" in error:
         _release_active_cycle_if_owned(cycle_id)
-        return
+        return _collector_audit_result(
+            status="FAILED", outcome="RETRY_LIMIT",
+            error_code="COLLECTOR_STAGE_RETRY_LIMIT",
+            response=result,
+        )
+
+    if restricted_ccgp:
+        restriction = _explicit_ccgp_restriction(error)
+        if (stage == "ccgp" and restriction is not None
+                and result.get("attempt_count") == 1
+                and _primary_ccgp_cycle(cycle_id, cycle_as_of)):
+            return await _defer_ccgp_local_recovery(
+                cycle_id=cycle_id, cycle_as_of=cycle_as_of, restriction=restriction
+            )
+        print(f"COLLECTOR_QUARANTINE_UNCONFIRMED:{stage}", flush=True)
+        _release_active_cycle_if_owned(cycle_id)
+        return _collector_audit_result(
+            status="FAILED", outcome="QUARANTINE_UNCONFIRMED",
+            error_code="COLLECTOR_QUARANTINE_UNCONFIRMED",
+            response=result, new_verified_record_count=0,
+        )
 
     raise RuntimeError(f"COLLECTOR_QUEUE_STAGE_FAILED:{stage}:{status}:{error[:180]}")
+
