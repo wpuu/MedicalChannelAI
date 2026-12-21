@@ -193,3 +193,11 @@
 - 前端：`src/services/productEvents.ts` 队列 + 600ms 防抖批刷 + `sendBeacon`/`keepalive fetch` 双通道 + pagehide 刷新；失败静默丢弃。埋点四点：`today_viewed`（TodayPage 首挂载）、`opportunity_viewed`（详情页，带 market_code/有无法定窗口/有无官方通知布尔）、`followup_updated`（Pilot 服务更新跟进后）、`feedback_submitted`（推荐反馈保存后）。仅 API（pilot）模式上报，静态演示模式不报。
 - 三方白名单（DB CHECK / 服务端 / 客户端）由 `test_product_events_contract.py` 钉住同步；客户端批处理/脱敏/静默失败由 vitest 覆盖（`productEvents.test.ts`，前端测试总数 6）。
 - 未做：事件聚合视图/运营摘要脚本（数据已落库，下一步）、前端错误上报（脱敏接入）、静态演示模式行为统计。G1/G2 决策下一步应先补聚合（见交接会话 6 的候选方向）。
+
+---
+
+## 10. P0-4 下半完成：运营聚合脚本 + 前端错误上报
+
+- **运营聚合**：`web/scripts/operations-summary.mjs`（`npm run ops:summary`，需 `DATABASE_URL`/`POSTGRES_URL`，无库时 exit 2 并明示）输出单份 JSON：近 N 天按事件计数与 distinct 用户、近 14 天逐日量、today→view→followup/feedback 漏斗（distinct 用户口径）、已查看卡的法定窗口/官方通知覆盖分布、Top10 客户端错误（错误名×路径×build），并附快照新鲜度（snapshot_as_of、池量、分市场计数、中标台账/压制项目数）。全部聚合在 SQL 内完成（契约测试钉住：含 `count(distinct user_id)`、文本中不得出现逐行标识符列、不得按用户分组）。尚未接定时任务——owner 本地或后续 workflow_dispatch 运行均可。
+- **错误上报**：新增 `client_error` 事件（属性限 `error_name`/`error_message`≤200/`path`≤128/`build`/`source`，服务端按 key 分级限长），前端 `errorReporting.ts` 全局监听 `error`/`unhandledrejection`（`main.tsx` 注册），消息经脱敏（URL→`[url]`、长标识→`[id]`、去空白截断）且不含堆栈，相同签名 60 秒去重。DB 侧因 v1 表已有四值 CHECK，schema 升至 `v2-client-errors` 并追加 `DROP/ADD CONSTRAINT` 就地放宽（存量行仍合法）；三方白名单同步由契约测试扩展钉住。单测：脱敏、去重窗口（vitest +4，前端测试共 10）。
+- 验证：Python 915 OK · vitest 10 OK · Node 24 `npm run build` PASS。

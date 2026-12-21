@@ -281,3 +281,13 @@ cd .. && npm run build                                                 # prebuil
 - **前端**：新增 `src/services/productEvents.ts`（队列/600ms 防抖/sendBeacon→keepalive fetch/pagehide 刷新/失败静默/仅 isApiMode 上报/未知属性键客户端剥离）；埋点接入 TodayPage（today_viewed，ref 防重）、OpportunityDetailPage（opportunity_viewed 带 market_code 与两布尔）、`services/index.ts` Pilot.updateFollowup 后（followup_updated 带 status）、`recommendationFeedbackApi.saveRecommendationFeedback` 成功后（feedback_submitted 带 value）。
 - **测试**：`test_product_events_contract.py`（4，三方白名单同步钉）+ `productEvents.test.ts`（3，批处理/脱敏/静默失败）；Python 总数 909→913，前端 vitest 3→6。Node 24 `npm run build` PASS。
 - **未做（候选下一步）**：运营聚合摘要（事件漏斗/新鲜度，数据已在库）、前端错误上报；P0-2 分片/Pool 分页；P1 双通道 manifest。用户要求此后每次汇报给 2–4 个当次最佳推进方向供其选择。
+
+---
+
+## 会话 7 · P0-4 下半：运营聚合 + 错误上报（2026-09-29）
+
+- **用户选向**：运营聚合 + 错误上报（ask_user 四选一，本节为其落地）。用户另定规则：此后每次汇报给 2–4 个当次最佳推进方向（ask_user 选项卡）。
+- **错误上报**：事件名新增 `client_error`（DB CHECK / 服务端 / 客户端白名单同步，属性增 error_name≤64、error_message≤200、path≤128、build≤40、source，均按 key 分级限长）；schema 版本升 `2026-09-29-product-events-v2-client-errors` 并加 `DROP CONSTRAINT IF EXISTS … + ADD CONSTRAINT` 就地放宽（v1 存量表无此迁移则线上插入 client_error 会被 CHECK 拒）。前端 `errorReporting.ts`：window error/unhandledrejection 监听（main.tsx 注册）、消息脱敏（URL/长 id 替换）、60s 签名去重、无堆栈；`reportClientError` 导出可测。
+- **运营聚合**：`web/scripts/operations-summary.mjs` + `npm run ops:summary`；SQL 全聚合（by_event 计数+distinct 用户、14 天逐日、漏斗转化、opportunity_viewed 窗口/通知分布、client_error Top10 按名×路径×build），附快照新鲜度（as_of/池/分市场/台账/压制数）；无 DATABASE_URL 时 exit 2。契约测试 `test_operations_summary_contract.py` 钉隐私口径（无逐行标识符、无按用户分组）并实测无库退出码。**未接定时**：owner 手动跑或后续接 workflow_dispatch+secret。
+- **测试基线（新）**：Python 915 OK；vitest 10 OK（新增 errorReporting 4）；Node 24 build PASS。CI 注意：本机沙箱恢复会清 node_modules 与 /tmp，需重装 Node 24（/tmp/node24 软链模式）+ `npm ci`。
+- **剩余候选**：运营摘要自动化（定时/artifact）、P0-2 分片分页、双通道 manifest、前端测试扩面+lint。遗留决议不变（PROJECT 更正保卡、区域 job 预算、PR #77 去留、bidType 生产行为变化确认）。
