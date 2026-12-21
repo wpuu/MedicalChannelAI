@@ -259,3 +259,16 @@ cd .. && npm run build                                                 # prebuil
 - P0 结论（按序）：① `_privateCore.js todayRoute` 整仓下发 `decoratedPool` → Pool 分页 API + Today 瘦身；② 快照按 market 分片（扩至 10+ 市场前）；③ 前端三条服务链契约测试（里程碑 L 曾漏传 `notice_suppressed_*` 靠人工发现）；④ 无任何埋点/错误上报，G1/G2 决策当前不可测 → 第一方事件表 + 错误上报 + 运营摘要；⑤ 补 CSP/X-Frame-Options，`web/.env.production` 被 git 跟踪（当前仅公开变量）→ gitignore + rm --cached。
 - P1：双执行路径（collector_runtime 1,578 行 vs Actions 559 行）需 manifest 单一事实源或退役决策（绑 owner VPS 决议）；区域 job 最坏 25 min 贴边；god 文件 6 个 >1,000 行机会主义拆分；verify 仅 self-hosted runner → 加 hosted 快速门 + eslint/prettier；public 快照 pretty 落盘 改 compact；约 90 条远程分支治理。
 - **阻塞：GitHub PAT 已过期（GET /user 401，会话恢复后实测）。本审计与本条交接先本地提交，待用户提供新 PAT 后推送并更新 PR #74（或开 docs PR）。**
+
+---
+
+## 会话 5 · 同步 main + 优化审计 P0-5/P0-3 落地（2026-09-29）
+
+- **PAT**：用户提供新测试 PAT（已保存 `/home/user/github_pat.txt`，用户明示不要删除、可能随时失效、不考虑安全问题）；旧 PAT 已过期（401）。凭据库 `.git-credentials-mca` 已换新 token。
+- **仓库最新状态**：`main` 已从 `6d49baa` 推进到 `b64ab257`（+24 提交：durable Cron/Queue audit、same-day recovery、TJ 医院 pre-market intents、降级覆盖 UI、4 次区域每日数据刷新）。开放 PR 共 13：#74（本支）、#73（战略报告）、#71（标题已变"差异化/护城河/付费方案"）、#72 ready（AI 整页研判）、#75/#76/#77/#78 为并行草案，其中 **#77 基于 PR74 内容大分叉 137 文件**，与本支 services/types 必然冲突，去留待 owner。
+- **合并 main**（`ad30860a`）：仅 `collector_runtime.py`（3 hunk 双边并集：award stage × durable audit/tjzyefy）与 `today-actions.public.json`（取 main 后以 `refresh_bundled_snapshot.py` 重建：池 440 = BJ103/HE101/HL123/JL56/LN46/TJ11，区域事件 30 保留）冲突。合并语义修复：① `_carry_forward_verified` 补 `award` 来源映射（main 的 quarantine 扫到 award 阶段时抛 COLLECTOR_SOURCE_UNKNOWN）；② **发现 main 真实 bug：`BID_TYPE_CODES` 更正=6/终止=10 错误（实测 8/12）**，main 生产事件扫描在搜错类型——合并采用分支修正表并改 `test_daily_collector_recovery` 期望为 `["8","12","12","8","12"]`。⚠️ 本 PR 合入 main 后生产事件扫描行为变化，需 owner 知晓。
+- **审计修正**：P0-1"整仓下发"初版断言作废——main 已有轻量响应层（`api/private.js` 剥离全池 + 前端 Pilot fullPool 通道）。审计文档已追加 §8 最新基线节。
+- **P0-5**（`0395cf25`）：vercel.json 增加 CSP（script-src 'self'、frame-ancestors 'self'、object-src 'none' 等）+ X-Frame-Options SAMEORIGIN + HSTS；`.env.production` 核实为有意公开构建变量（demo/verified），不 untrack，新增 `test_security_headers_contract.py` 白名单守护 + .gitignore 注记。
+- **P0-3**（`872dccb4`）：vitest 4.1.12 + `src/services/__tests__/service-contract.test.ts`（3 测试：三链映射 parity，冻结 2026-09-29T10:00+08:00，夹具取自真实快照的通知卡+窗口卡）；接入 run-prebuild（--omit=dev 时 SKIP 打印，full CI 门禁）；package script `test:frontend`。
+- **验证基线（新）**：Python 909 OK；vitest 3 OK；tsc 0 错误；Node 24 下 `npm run build` PASS（主 bundle 363KB/gzip 117KB）。注意 Node 20 本地会因 main 的 `check-runtime-status.mjs` 直 import `.ts` 失败（CI Node 24 无碍，属预存环境差）。
+- **剩余（未动）**：P0-2 快照分片 + Pool 分页（扩市场前）；P0-4 埋点/错误上报/运营摘要；P1 双通道 manifest、区域 job 25min 贴边、分支治理、PR #77/#75/#76/#78 去留、PROJECT 更正保卡决议。查看下文 §6 会话 4 审计报告的执行顺序表。

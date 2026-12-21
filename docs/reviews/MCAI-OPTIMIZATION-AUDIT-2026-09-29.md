@@ -170,3 +170,17 @@
 ---
 
 *附：测量命令（本地复现）——`du/wc` 统计源码与快照；`python3 -m json` 量 compact/gzip 体积；`grep -rn "lazy" web/src/App.tsx` 看路由拆分；`git log --follow -- web/.env.production` 看跟踪历史；`grep -n "opportunity_pool" web/api/_privateCore.js` 看 today 路由整仓下发。*
+
+---
+
+## 8. 最新基线修正（同日合并 `main@b64ab257` 后，以此节为准）
+
+本文件初版基线为分支 `e3c3ff2`。其后将 `main`（b64ab257，领先 24 提交：durable Cron/Queue 审计、same-day 恢复、TJ 医院 pre-market intents、区域每日数据刷新等）合入本分支（merge `ad30860a`，仅 `collector_runtime.py` 与快照 JSON 两处冲突，双边取并集），以下修正初版结论：
+
+1. **P0-1 初版断言不成立（已由 `main` 解决）**：初版只读了 `_privateCore.js` 便断言"Today 整仓下发"。合并后确认 `main` 已有轻量响应层——`web/api/private.js` 对默认 Today 请求剥离 `opportunity_pool`（仅 `include_pool=1` 时全量），前端 `PilotApiTodayActionsService.fullPool` 专用通道给池子页。Today 载荷问题已解决；剩余仅：服务端仍对全池做装饰后剥离（441 卡量级开销可忽略）、池子页仍全量加载（分页/分片未做，见第 2 条）。
+2. **P0-2 不变且更紧迫**：合并后池 440、Python 测试 907（+2 = 本轮安全头测试后 909）。全国扩张的分片/分页仍是硬前置，未动工。
+3. **合并中发现 `main` 的真实 bug（已修）**：`ccgp_discovery.BID_TYPE_CODES` 在 `main` 上为 更正公告=6 / 终止公告=10，与 2026-09-29 实测（8=更正、12=终止；6=邀请、10=竞争磋商）矛盾——即 `main` 生产的每日事件扫描（watch 项目更正/终止）一直在搜错公告类型。合并采用本分支已实测修正的表（8/12），并把 `main` 测试 `test_daily_collector_recovery` 的期望序列由 `["6","10",…]` 改为 `["8","12",…]`（附注释）。**注意**：本 PR 合入 `main` 后，生产事件扫描将开始搜对的类型，属行为变化，需 owner 知晓确认。
+4. **P0-5 已完成**（`0395cf25`）：`vercel.json` 增加 CSP（`script-src 'self'`、`frame-ancestors 'self'` 等）、`X-Frame-Options: SAMEORIGIN`、`Strict-Transport-Security`。`.env.production` 经核实为有意跟踪的公开构建选择器（`VITE_BUILD_MODE=demo` 等，无密钥），故未 untrack（避免改变部署行为），改为白名单契约测试 `test_security_headers_contract.py` 守护：任何密钥样式键或超白名单键入仓即红灯。
+5. **P0-3 已完成**（`872dccb4`）：引入 vitest 4.1.12（devDependency），3 个服务契约测试钉住 API / 静态快照 / verified-pool 三链对同一夹具的字段映射一致性（`official_notices`、`legal_windows`、`notice_suppressed_*`、`award_ledger`），冻结时间于快照时代保证确定性；接入 `run-prebuild.mjs`（`--omit=dev` 环境打印 SKIP 不拦截，full CI 的 `npm run build` 为门禁）。首轮运行即证伪一处疑似丢字段（实为静态链 rerank 改变卡片顺序，测试改为按 id 定位）。
+6. **验证**：Node 24（CI 同版本）下 `npm run build` PASS——909 Python 测试 + 3 vitest + 全部 prebuild check + tsc + vite（主 bundle 363 KB / gzip 117 KB，懒加载分片正常）。本机 Node 20 会因 `main` 新增 `check-runtime-status.mjs` 直接 import `.ts`（依赖 Node ≥22 类型剥离）而失败，属预存环境差异，非本次引入。
+7. **其余 P1/P2 结论不变**（双执行路径、god 文件——合并后 `collector_runtime.py` 已达 2,100+ 行、CI 结构、分支治理）。另注意：PR #77（`fix/pr74-evidence-boundaries-20261003`，137 文件 +32k 行）是基于本支内容的大分叉草案，与本支在 types/services 上必然冲突，其去留需 owner 先决，本支不主动合入。
