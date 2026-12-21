@@ -228,3 +228,10 @@
 - 静态客户端：按用户已选市场只加载对应分片（`verifiedSnapshotClient` 按市场 URL），Today 静态模式只读其默认市场分片；
 - API 模式天然受益于 DB 分片后免于整包快照反序列化（`loadVerifiedSnapshot` 按市场取行）；
 - 注意：切换期需双写双读对账 + 发布钉子测试同步更新，建议与"地区偏好账号化"迁移同窗口施工，避免两次动快照格式。
+
+## 13. 前端测试扩面 + ESLint 门禁（2026-09-29，提交 3e0a42c9）
+
+- **法定窗口测试**：`src/utils/__tests__/legalWindows.test.ts`（19 例：工作日历规范化、isWorkingDay、workingDaysRemaining 含节假日/调休补班/无效日期键、refresh 的 OPEN/CLOSED 与锚点不变性、primary/summary 三种标题、estimateOnly 标志）；`scripts/__tests__/legalWindowsParity.test.ts`（9 例：浏览器端与服务端双生实现的 4 种日历 × 距到期跨度 parity）。附带硬化：客户端 `normalizeWorkingCalendar` 增加非字符串条目过滤，与服务端双生实现对齐。vitest 共 59 例/7 文件全过。
+- **ESLint**：flat config（`web/eslint.config.js`），recommended 集 + react-hooks（rules-of-hooks error、exhaustive-deps warn），src 浏览器全局/API 脚本 Node 全局分段；`npm run lint` + prebuild 同款守卫式接入（生产-only 安装 SKIP 且明示，完整 CI 失败即拦截）。首轮 30 错清零，过程中实修：preserve-caught-error ×4、删除 3 处真死代码（`retryDelay`、重复死 `snapshotAsOf`、未用 import）、2 处无用赋值、2 处豁免注释。
+- **教训（正则字符类）**：5 处 normalize 正则的 `\[`→`[` 编辑（ESLint --fix 建议）会使 `\]` 后的 `]` 提前闭合字符类、后续字符变字面量，静默改变归一化语义——prebuild 的采购意向后续检查第一时间拦截（successor 配对变空）。最终解法为成员重排 `【】\][`，并对 5 个文件逐一以 HEAD 版本样本做等价性验证；`\/` 在字符类内的转义为语法必需，ESLint 报 useless-escape 属误报，以行内 disable 注释豁免。结论：今后对正则字符类禁用 `--fix` 自动改写，必须跑对应行为检查。
+- **剩余**：typecheck 仍只靠 build 链 tsc（未单独设门禁命令）；coverage 未启用；Python 侧测试仍为全量 917。建议顺序见 §12 末尾与 handoff 会话 10。

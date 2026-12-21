@@ -312,3 +312,12 @@ cd .. && npm run build                                                 # prebuil
 - **池子页**：删除客户端 visible 过滤（normalizedSearchText 迁往 utils），改 `loadPoolPage(offset, replace)`：页大小 100、mount 首屏 + 过滤变化（query 300ms 防抖/window）重置第一页（requestId 防竞态）、"加载更多"按 id 去重累积、计数 `已显示 X / pool_total`、市场零选短路；AI 水合等既有 effects 仍作用于已加载卡。注意 mount effect 故意只依赖 `[navigate]` 捕获首屏参数，过滤重载由独立 effect 负责。
 - **测试**：`poolPagination.test.ts` 14（双端 parity 9 例 + 分页 + 解析校验 4）；服务契约 +3；前端 vitest 共 31；Python 917（today_light/followed_scaling/today_feedback_attention 三文件钉子已同步为新形状；两处 prebuild UI 检查改钉新位置）。Node 24 build PASS（主 bundle 365.8KB/gzip 118.2KB）。
 - **第二阶段（未做）**：快照按市场分片（发布双写、静态按选定市场加载分片、DB 按市场取行），触发=市场>10 或池>1500 或快照>3.5MB，建议与地区偏好账号化同窗口。设计与风险见审计 §12。
+
+## 会话 10 · 前端测试扩面 + ESLint 门禁（2026-09-29）
+
+- **用户选向**：选定 `tests_lint` 方向（P0-2 第一阶段之后的下一步）。
+- **测试**：`web/src/utils/__tests__/legalWindows.test.ts` 19 例（§13 列明）+ `web/scripts/__tests__/legalWindowsParity.test.ts` 9 例（client↔server 双生 parity，4 日历 × 跨度）；客户端日历规范化补非字符串过滤（与 `api/_legalWindows.js` 对齐）。vitest 31→59 例，7 文件。
+- **ESLint 门禁**：`web/eslint.config.js` flat config；devDeps eslint/@eslint/js/globals/typescript-eslint/eslint-plugin-react-hooks；`npm run lint`（`eslint src api scripts`）；`run-prebuild.mjs` 末尾按 vitest 同款守卫接线（shim 存在才跑，不存在打印 SKIP）。当前 0 error / 0 warning。
+- **连带修复**：`preserve-caught-error` ×4（_auth、_discoverContinuation、discover、check-ai-provider-hedge）；死代码删除（`_analyzeCore.retryDelay` 全函数、该文件约 646 行死 `snapshotAsOf`——注意 953 行处同名变量是活的勿删、`check-device-family-parity.mjs` 的 `pathToFileURL`）；`_publicIntelligenceDb` 两处 no-useless-assignment；正则字符类 5 文件重排（教训见审计 §13，今后禁用 --fix 改正则字符类）。OpportunityPoolPage mount effect 的 exhaustive-deps 以行内 disable 注释豁免（语义有意）。
+- **验证**（head 3e0a42c9）：Node 24 `npm run build` exit 0——Python 917 OK、vitest 59/59、ESLint PASS、prebuild PASS、vite built（主 bundle 365.82 kB / gzip 118.25 kB）。
+- **待办（非本会话）**：仓库 secret `DATABASE_URL` 仍由 owner 设置（operations-summary 工作流无 secret 时 exit 2）；其余 owner 决策项不变。下一步候选：P0-2 第二阶段快照按市场分片（触发条件见审计 §12）、或先把 main 上游再合并一次对齐（main 已较基线推进，合并时注意 PR #77 的 137 文件证据边界分支可能与本分支冲突，合并时机由 owner 决定）。
