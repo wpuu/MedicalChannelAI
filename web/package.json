@@ -8,7 +8,8 @@
     "verify": "node scripts/run-prebuild.mjs && tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/run-prebuild.mjs && tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:frontend": "vitest run"
   },
   "dependencies": {
     "@vercel/functions": "3.9.5",
@@ -29,6 +30,7 @@
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "7.3.2",
-    "vite-plugin-singlefile": "2.3.0"
+    "vite-plugin-singlefile": "2.3.0",
+    "vitest": "^4.1.12"
   }
 }

@@ -1,0 +1,882 @@
+{
+ "schema_version": "0.1",
+ "mode": "TODAY_ACTIONS",
+ "snapshot_as_of": "2026-09-29T10:00:00+08:00",
+ "input_candidate_count": 911,
+ "matched_count": 2,
+ "card_count": 1,
+ "opportunity_pool_count": 2,
+ "model_request_count": 0,
+ "coverage_warning": "PARTIAL_OR_SOURCE_SPECIFIC_COVERAGE_MAY_APPLY",
+ "working_calendar": {
+  "schema_version": "0.1",
+  "code": "CN_STATE_COUNCIL_2025_2026",
+  "coverage_from": "2025-01-01",
+  "coverage_to": "2026-12-31",
+  "holidays": [
+   "2025-01-01",
+   "2025-01-28",
+   "2025-01-29",
+   "2025-01-30",
+   "2025-01-31",
+   "2025-02-01",
+   "2025-02-02",
+   "2025-02-03",
+   "2025-02-04",
+   "2025-04-04",
+   "2025-04-05",
+   "2025-04-06",
+   "2025-05-01",
+   "2025-05-02",
+   "2025-05-03",
+   "2025-05-04",
+   "2025-05-05",
+   "2025-05-31",
+   "2025-06-01",
+   "2025-06-02",
+   "2025-10-01",
+   "2025-10-02",
+   "2025-10-03",
+   "2025-10-04",
+   "2025-10-05",
+   "2025-10-06",
+   "2025-10-07",
+   "2025-10-08",
+   "2026-01-01",
+   "2026-01-02",
+   "2026-01-03",
+   "2026-02-15",
+   "2026-02-16",
+   "2026-02-17",
+   "2026-02-18",
+   "2026-02-19",
+   "2026-02-20",
+   "2026-02-21",
+   "2026-02-22",
+   "2026-02-23",
+   "2026-04-04",
+   "2026-04-05",
+   "2026-04-06",
+   "2026-05-01",
+   "2026-05-02",
+   "2026-05-03",
+   "2026-05-04",
+   "2026-05-05",
+   "2026-06-19",
+   "2026-06-20",
+   "2026-06-21",
+   "2026-09-25",
+   "2026-09-26",
+   "2026-09-27",
+   "2026-10-01",
+   "2026-10-02",
+   "2026-10-03",
+   "2026-10-04",
+   "2026-10-05",
+   "2026-10-06",
+   "2026-10-07"
+  ],
+  "adjusted_workdays": [
+   "2025-01-26",
+   "2025-02-08",
+   "2025-04-27",
+   "2025-09-28",
+   "2025-10-11",
+   "2026-01-04",
+   "2026-02-14",
+   "2026-02-28",
+   "2026-05-09",
+   "2026-09-20",
+   "2026-10-10"
+  ],
+  "legal_basis": "MOF_ORDER_94",
+  "challenge_working_days": 7,
+  "challenge_reply_working_days": 7,
+  "complaint_working_days": 15,
+  "award_notice_period_working_days": 1
+ },
+ "awarded_project_count": 4,
+ "notice_suppressed_project_count": 1,
+ "notice_suppressed_projects": [
+  {
+   "market_code": "JL",
+   "project_number": "ZY-HWZB-20260703",
+   "project_name": "吉林大学中日联谊医院泌尿外科二病区单元掺铥光纤激光治疗机(半导体激光治疗机)采购项目",
+   "buyer_name": "吉林大学中日联谊医院",
+   "reason": "TERMINATED",
+   "event_type": "CORRECTION",
+   "published_at": "2026-09-29",
+   "source_url": "https://www.ccgp.gov.cn/cggg/zygg/gzgg/202609/t20260929_27414992.htm"
+  }
+ ],
+ "award_ledger": [
+  {
+   "award_id": "ccgpaward_c52d258eb8d650ed",
+   "project_number": "[230801]ZTZB[GK]20260012",
+   "project_name": "公立医院改革与高质量发展提升项目专用设备采购",
+   "buyer_name": "佳木斯市口腔病防治院",
+   "region": "佳木斯市",
+   "notice_type": "中标（成交）结果公告",
+   "result_kind": "AWARD",
+   "lifecycle_state": "AWARDED",
+   "published_at": "2026-09-29",
+   "procurement_method": null,
+   "total_amount_cny": 998800,
+   "amount_basis": "SUMMARY_TOTAL",
+   "award_status": "AWARDED",
+   "package_count": 1,
+   "item_count": 9,
+   "packages": [
+    {
+     "package_no": "1",
+     "status": "AWARDED",
+     "supplier_name": "华润佳木斯医药有限公司",
+     "amount_cny": 998800,
+     "failure_reason": null
+    }
+   ],
+   "items": [
+    {
+     "package_no": "1",
+     "category": "口腔设备及器械",
+     "name": "牙科电动抽吸系统",
+     "brand": "迪珥",
+     "model": "S10A",
+     "quantity": "1.00(台/套)",
+     "unit_price_cny": 55000
+    },
+    {
+     "package_no": "1",
+     "category": "口腔设备及器械",
+     "name": "污水处理",
+     "brand": "新华",
+     "model": "XH-W",
+     "quantity": "1.00(台/套)",
+     "unit_price_cny": 29800
+    },
+    {
+     "package_no": "1",
+     "category": "口腔设备及器械",
+     "name": "CBCT",
+     "brand": "美亚光电",
+     "model": "mDX-15Pro-Y30",
+     "quantity": "1.00(台/套)",
+     "unit_price_cny": 458000
+    },
+    {
+     "package_no": "1",
+     "category": "口腔设备及器械",
+     "name": "牙片宝",
+     "brand": "汉缔",
+     "model": "HDS-500",
+     "quantity": "1.00(台/套)",
+     "unit_price_cny": 11000
+    },
+    {
+     "package_no": "1",
+     "category": "口腔设备及器械",
+     "name": "口腔综合治疗仪",
+     "brand": "上海菲曼特、康钛、啄木鸟、邦宁、上海菲曼特、优…",
+     "model": "F1-S、KT101-K1Pro、UDS-N3 LED、Kavo LED Plus、F1D1、…",
+     "quantity": "2.00(台/套)",
+     "unit_price_cny": 85000
+    },
+    {
+     "package_no": "1",
+     "category": "口腔设备及器械",
+     "name": "口腔内部扫描仪",
+     "brand": "先临",
+     "model": "Aoralscan Wireless G2",
+     "quantity": "1.00(台/套)",
+     "unit_price_cny": 220000
+    },
+    {
+     "package_no": "1",
+     "category": "消毒灭菌设备及器具",
+     "name": "医用等离子体空气消毒器-1",
+     "brand": "新华",
+     "model": "YKX.P-B-1000型",
+     "quantity": "1.00(台/套)",
+     "unit_price_cny": 6500
+    },
+    {
+     "package_no": "1",
+     "category": "消毒灭菌设备及器具",
+     "name": "医用等离子体空气消毒器-2",
+     "brand": "新华",
+     "model": "YKX.P-B-600K",
+     "quantity": "1.00(台/套)",
+     "unit_price_cny": 4500
+    }
+   ],
+   "source_url": "https://www.ccgp.gov.cn/cggg/dfgg/zbgg/202609/t20260929_27414039.htm",
+   "legal_windows": [
+    {
+     "code": "RESULT_CHALLENGE",
+     "anchor_kind": "AWARD_NOTICE_PERIOD_END",
+     "anchor_date": "2026-09-29",
+     "deadline_date": "2026-10-15",
+     "remaining_working_days": 7,
+     "status": "OPEN",
+     "clock_start_date": "2026-09-30"
+    }
+   ],
+   "market_code": "HL"
+  }
+ ],
+ "cards": [
+  {
+   "rank": 21,
+   "opportunity_id": "ccgp_bj_3545216f88473cc8",
+   "facts": {
+    "project_number": "202601",
+    "project_name": "市属医院2026年医用设备集中带量采购放射组",
+    "buyer_name": "北京市医院管理中心(本级)",
+    "hospital_name": null,
+    "department": null,
+    "region": "北京市",
+    "lifecycle_state": "BIDDING",
+    "notice_type": "公开招标公告",
+    "published_at": "2026-09-30",
+    "published_at_precision": "DAY",
+    "registration_deadline": "2026-10-13T17:00:00+08:00",
+    "registration_deadline_date": null,
+    "registration_deadline_precision": "MINUTE",
+    "bid_deadline": "2026-10-21T08:00:00+08:00",
+    "expected_procurement_at": null,
+    "expected_procurement_precision": null,
+    "budget": {
+     "amount_cny": 34000000,
+     "currency": "CNY"
+    },
+    "procurement_method": "公开招标",
+    "product_categories": [],
+    "product_items": [
+     {
+      "raw_name": "800 毫安以上数字减影血管造影 X 线机（ DSA ） 1",
+      "category": null,
+      "quantity": "1",
+      "specification": "详见第五章《采购需求》"
+     },
+     {
+      "raw_name": "医用直线加速器",
+      "category": null,
+      "quantity": "1",
+      "specification": "详见第五章《采购需求》"
+     }
+    ],
+    "public_contact": {
+     "name": "姚玮、强文晓、吴萍、韩峰",
+     "title": "项目联系人",
+     "phone": "010-81168492、81168541",
+     "email": null
+    },
+    "quality_flags": [
+     "OFFICIAL_PACKAGE_NOTICE_REPORTED"
+    ],
+    "verification_status": "VERIFIED",
+    "coverage_status": "PARTIAL",
+    "market_code": "BJ",
+    "market_name": "北京",
+    "market_admin_code": "110000"
+   },
+   "evidence_source_urls": [
+    "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27430087.htm",
+    "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27397583.htm",
+    "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260923_27388449.htm",
+    "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27401689.htm"
+   ],
+   "legal_windows": [
+    {
+     "code": "DOCUMENT_CHALLENGE",
+     "anchor_kind": "DOCUMENT_ACQUISITION_END",
+     "anchor_date": "2026-10-13",
+     "deadline_date": "2026-10-22",
+     "remaining_working_days": 12,
+     "status": "OPEN"
+    }
+   ],
+   "official_notices": [
+    {
+     "event_type": "TERMINATION",
+     "scope": "PACKAGE",
+     "packages": [
+      "第14包",
+      "第16包"
+     ],
+     "published_at": "2026-09-24",
+     "source_url": "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27401689.htm",
+     "summary": "第14包：通过符合性审查的投标人不足3家，本包废标。 第16包：通过符合性审查的投标人不足3家，本包废标。"
+    },
+    {
+     "event_type": "TERMINATION",
+     "scope": "PACKAGE",
+     "packages": [
+      "第5包"
+     ],
+     "published_at": "2026-09-23",
+     "source_url": "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260923_27388449.htm",
+     "summary": "第5包：通过符合性审查的投标人不足3家，本包废标。"
+    },
+    {
+     "event_type": "TERMINATION",
+     "scope": "PACKAGE",
+     "packages": [
+      "第8包"
+     ],
+     "published_at": "2026-09-02",
+     "source_url": "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27397583.htm",
+     "summary": "递交投标文件的供应商不足3家，本包废标"
+    }
+   ],
+   "customer_context": {
+    "context_type": "CUSTOMER_PRIVATE_FACTS",
+    "business_role": null,
+    "hospital_relationship": null,
+    "matching_product_capabilities": [],
+    "partnering_policy": {
+     "can_seek_temporary_manufacturer": null,
+     "can_cooperate_with_channel_partner": null,
+     "can_do_rental_projects": null
+    }
+   },
+   "priority": {
+    "schema_version": "0.1",
+    "score": 51,
+    "score_type": "ZERO_CONFIG_PUBLIC_FACTS_V2",
+    "components": [
+     {
+      "code": "PRODUCT_EXECUTION_CAPABILITY",
+      "points": 0,
+      "max_points": 25,
+      "basis": "NO_CUSTOMER_PROFILE_IN_ZERO_CONFIG_MODE",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "RELATIONSHIP",
+      "points": 0,
+      "max_points": 10,
+      "basis": "NO_CUSTOMER_CONFIRMED_RELATIONSHIP",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "EXECUTION_FLEXIBILITY",
+      "points": 0,
+      "max_points": 5,
+      "basis": "NO_CUSTOMER_EXECUTION_POLICY_IN_ZERO_CONFIG_MODE",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "INTERVENTION_STAGE",
+      "points": 25,
+      "max_points": 25,
+      "basis": "PUBLIC_OPPORTUNITY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.lifecycle_state",
+       "facts.registration_deadline",
+       "facts.registration_deadline_date",
+       "facts.bid_deadline"
+      ]
+     },
+     {
+      "code": "DEADLINE_URGENCY",
+      "points": 5,
+      "max_points": 10,
+      "basis": "NEXT_ACTIONABLE_DEADLINE",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.registration_deadline",
+       "facts.registration_deadline_date",
+       "facts.bid_deadline"
+      ]
+     },
+     {
+      "code": "PROJECT_AMOUNT",
+      "points": 10,
+      "max_points": 10,
+      "basis": "PUBLIC_BUDGET_ONLY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.budget_cny"
+      ]
+     },
+     {
+      "code": "PRODUCT_SPECIFICITY",
+      "points": 5,
+      "max_points": 8,
+      "basis": "VERIFIED_PRODUCT_IDENTITY_AND_EXECUTION_DETAIL",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.project_name",
+       "facts.product_items",
+       "facts.product_categories",
+       "facts.department",
+       "facts.procurement_method"
+      ]
+     },
+     {
+      "code": "PUBLICATION_FRESHNESS",
+      "points": 6,
+      "max_points": 7,
+      "basis": "OFFICIAL_PUBLICATION_RECENCY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.published_at"
+      ]
+     }
+    ],
+    "warnings": [
+     "ZERO_CONFIG_PUBLIC_FACTS_ONLY",
+     "OFFICIAL_PACKAGE_NOTICE_REPORTED"
+    ],
+    "interpretation": "BUSINESS_PRIORITY_NOT_WIN_PROBABILITY"
+   },
+   "match_status": "MATCHED_CANDIDATE",
+   "recommendation_mode": "PUBLIC_OPPORTUNITY",
+   "model_decision_status": "AWAITING_MODEL",
+   "model_block_reason": null,
+   "decision": null
+  }
+ ],
+ "opportunity_pool": [
+  {
+   "rank": 21,
+   "opportunity_id": "ccgp_bj_3545216f88473cc8",
+   "facts": {
+    "project_number": "202601",
+    "project_name": "市属医院2026年医用设备集中带量采购放射组",
+    "buyer_name": "北京市医院管理中心(本级)",
+    "hospital_name": null,
+    "department": null,
+    "region": "北京市",
+    "lifecycle_state": "BIDDING",
+    "notice_type": "公开招标公告",
+    "published_at": "2026-09-30",
+    "published_at_precision": "DAY",
+    "registration_deadline": "2026-10-13T17:00:00+08:00",
+    "registration_deadline_date": null,
+    "registration_deadline_precision": "MINUTE",
+    "bid_deadline": "2026-10-21T08:00:00+08:00",
+    "expected_procurement_at": null,
+    "expected_procurement_precision": null,
+    "budget": {
+     "amount_cny": 34000000,
+     "currency": "CNY"
+    },
+    "procurement_method": "公开招标",
+    "product_categories": [],
+    "product_items": [
+     {
+      "raw_name": "800 毫安以上数字减影血管造影 X 线机（ DSA ） 1",
+      "category": null,
+      "quantity": "1",
+      "specification": "详见第五章《采购需求》"
+     },
+     {
+      "raw_name": "医用直线加速器",
+      "category": null,
+      "quantity": "1",
+      "specification": "详见第五章《采购需求》"
+     }
+    ],
+    "public_contact": {
+     "name": "姚玮、强文晓、吴萍、韩峰",
+     "title": "项目联系人",
+     "phone": "010-81168492、81168541",
+     "email": null
+    },
+    "quality_flags": [
+     "OFFICIAL_PACKAGE_NOTICE_REPORTED"
+    ],
+    "verification_status": "VERIFIED",
+    "coverage_status": "PARTIAL",
+    "market_code": "BJ",
+    "market_name": "北京",
+    "market_admin_code": "110000"
+   },
+   "evidence_source_urls": [
+    "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260930_27430087.htm",
+    "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27397583.htm",
+    "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260923_27388449.htm",
+    "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27401689.htm"
+   ],
+   "legal_windows": [
+    {
+     "code": "DOCUMENT_CHALLENGE",
+     "anchor_kind": "DOCUMENT_ACQUISITION_END",
+     "anchor_date": "2026-10-13",
+     "deadline_date": "2026-10-22",
+     "remaining_working_days": 12,
+     "status": "OPEN"
+    }
+   ],
+   "official_notices": [
+    {
+     "event_type": "TERMINATION",
+     "scope": "PACKAGE",
+     "packages": [
+      "第14包",
+      "第16包"
+     ],
+     "published_at": "2026-09-24",
+     "source_url": "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27401689.htm",
+     "summary": "第14包：通过符合性审查的投标人不足3家，本包废标。 第16包：通过符合性审查的投标人不足3家，本包废标。"
+    },
+    {
+     "event_type": "TERMINATION",
+     "scope": "PACKAGE",
+     "packages": [
+      "第5包"
+     ],
+     "published_at": "2026-09-23",
+     "source_url": "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260923_27388449.htm",
+     "summary": "第5包：通过符合性审查的投标人不足3家，本包废标。"
+    },
+    {
+     "event_type": "TERMINATION",
+     "scope": "PACKAGE",
+     "packages": [
+      "第8包"
+     ],
+     "published_at": "2026-09-02",
+     "source_url": "https://www.ccgp.gov.cn/cggg/dfgg/fblbgg/202609/t20260924_27397583.htm",
+     "summary": "递交投标文件的供应商不足3家，本包废标"
+    }
+   ],
+   "customer_context": {
+    "context_type": "CUSTOMER_PRIVATE_FACTS",
+    "business_role": null,
+    "hospital_relationship": null,
+    "matching_product_capabilities": [],
+    "partnering_policy": {
+     "can_seek_temporary_manufacturer": null,
+     "can_cooperate_with_channel_partner": null,
+     "can_do_rental_projects": null
+    }
+   },
+   "priority": {
+    "schema_version": "0.1",
+    "score": 51,
+    "score_type": "ZERO_CONFIG_PUBLIC_FACTS_V2",
+    "components": [
+     {
+      "code": "PRODUCT_EXECUTION_CAPABILITY",
+      "points": 0,
+      "max_points": 25,
+      "basis": "NO_CUSTOMER_PROFILE_IN_ZERO_CONFIG_MODE",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "RELATIONSHIP",
+      "points": 0,
+      "max_points": 10,
+      "basis": "NO_CUSTOMER_CONFIRMED_RELATIONSHIP",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "EXECUTION_FLEXIBILITY",
+      "points": 0,
+      "max_points": 5,
+      "basis": "NO_CUSTOMER_EXECUTION_POLICY_IN_ZERO_CONFIG_MODE",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "INTERVENTION_STAGE",
+      "points": 25,
+      "max_points": 25,
+      "basis": "PUBLIC_OPPORTUNITY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.lifecycle_state",
+       "facts.registration_deadline",
+       "facts.registration_deadline_date",
+       "facts.bid_deadline"
+      ]
+     },
+     {
+      "code": "DEADLINE_URGENCY",
+      "points": 5,
+      "max_points": 10,
+      "basis": "NEXT_ACTIONABLE_DEADLINE",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.registration_deadline",
+       "facts.registration_deadline_date",
+       "facts.bid_deadline"
+      ]
+     },
+     {
+      "code": "PROJECT_AMOUNT",
+      "points": 10,
+      "max_points": 10,
+      "basis": "PUBLIC_BUDGET_ONLY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.budget_cny"
+      ]
+     },
+     {
+      "code": "PRODUCT_SPECIFICITY",
+      "points": 5,
+      "max_points": 8,
+      "basis": "VERIFIED_PRODUCT_IDENTITY_AND_EXECUTION_DETAIL",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.project_name",
+       "facts.product_items",
+       "facts.product_categories",
+       "facts.department",
+       "facts.procurement_method"
+      ]
+     },
+     {
+      "code": "PUBLICATION_FRESHNESS",
+      "points": 6,
+      "max_points": 7,
+      "basis": "OFFICIAL_PUBLICATION_RECENCY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.published_at"
+      ]
+     }
+    ],
+    "warnings": [
+     "ZERO_CONFIG_PUBLIC_FACTS_ONLY",
+     "OFFICIAL_PACKAGE_NOTICE_REPORTED"
+    ],
+    "interpretation": "BUSINESS_PRIORITY_NOT_WIN_PROBABILITY"
+   },
+   "match_status": "MATCHED_CANDIDATE",
+   "recommendation_mode": "PUBLIC_OPPORTUNITY",
+   "model_decision_status": "AWAITING_MODEL",
+   "model_block_reason": null,
+   "decision": null
+  },
+  {
+   "rank": 1,
+   "opportunity_id": "ccgp_hl_12da903735b548f7",
+   "facts": {
+    "project_number": "[230001]SC[GK]20260383",
+    "project_name": "检验检测仪器设备更新项目-8",
+    "buyer_name": "黑龙江省药品检验研究院",
+    "hospital_name": null,
+    "department": null,
+    "region": "黑龙江省",
+    "lifecycle_state": "BIDDING",
+    "notice_type": "公开招标公告",
+    "published_at": "2026-09-29",
+    "published_at_precision": "DAY",
+    "registration_deadline": "2026-10-12T23:59:00+08:00",
+    "registration_deadline_date": null,
+    "registration_deadline_precision": "MINUTE",
+    "bid_deadline": "2026-10-22T09:00:00+08:00",
+    "expected_procurement_at": null,
+    "expected_procurement_precision": null,
+    "budget": {
+     "amount_cny": 7380000,
+     "currency": "CNY"
+    },
+    "procurement_method": "公开招标",
+    "product_categories": [
+     "生物、医学样品制备设备",
+     "其他分析仪器",
+     "光学式分析仪器",
+     "生化分离分析仪器"
+    ],
+    "product_items": [
+     {
+      "raw_name": "脱水机",
+      "category": "生物、医学样品制备设备",
+      "quantity": "1(台)",
+      "specification": "详见采购文件"
+     },
+     {
+      "raw_name": "切片机",
+      "category": "生物、医学样品制备设备",
+      "quantity": "1(台)",
+      "specification": "详见采购文件"
+     },
+     {
+      "raw_name": "流式细胞仪",
+      "category": "其他分析仪器",
+      "quantity": "1(台)",
+      "specification": "详见采购文件"
+     },
+     {
+      "raw_name": "傅里叶变换红外分光光度计",
+      "category": "光学式分析仪器",
+      "quantity": "2(台)",
+      "specification": "详见采购文件"
+     },
+     {
+      "raw_name": "原子荧光分光光度计",
+      "category": "光学式分析仪器",
+      "quantity": "2(台)",
+      "specification": "详见采购文件"
+     },
+     {
+      "raw_name": "荧光分光光度计",
+      "category": "光学式分析仪器",
+      "quantity": "1(台)",
+      "specification": "详见采购文件"
+     },
+     {
+      "raw_name": "全自动生化分析仪",
+      "category": "生化分离分析仪器",
+      "quantity": "1(台)",
+      "specification": "详见采购文件"
+     },
+     {
+      "raw_name": "原子吸收分光光度计",
+      "category": "光学式分析仪器",
+      "quantity": "2(台)",
+      "specification": "详见采购文件"
+     }
+    ],
+    "public_contact": {
+     "name": "齐飞",
+     "title": "项目联系人",
+     "phone": "85975683",
+     "email": null
+    },
+    "quality_flags": [],
+    "verification_status": "VERIFIED",
+    "coverage_status": "PARTIAL",
+    "market_code": "HL",
+    "market_name": "黑龙江",
+    "market_admin_code": "230000"
+   },
+   "evidence_source_urls": [
+    "https://www.ccgp.gov.cn/cggg/dfgg/gkzb/202609/t20260929_27418129.htm"
+   ],
+   "legal_windows": [
+    {
+     "code": "DOCUMENT_CHALLENGE",
+     "anchor_kind": "DOCUMENT_ACQUISITION_END",
+     "anchor_date": "2026-10-12",
+     "deadline_date": "2026-10-21",
+     "remaining_working_days": 11,
+     "status": "OPEN"
+    }
+   ],
+   "official_notices": null,
+   "customer_context": {
+    "context_type": "CUSTOMER_PRIVATE_FACTS",
+    "business_role": null,
+    "hospital_relationship": null,
+    "matching_product_capabilities": [],
+    "partnering_policy": {
+     "can_seek_temporary_manufacturer": null,
+     "can_cooperate_with_channel_partner": null,
+     "can_do_rental_projects": null
+    }
+   },
+   "priority": {
+    "schema_version": "0.1",
+    "score": 53,
+    "score_type": "ZERO_CONFIG_PUBLIC_FACTS_V2",
+    "components": [
+     {
+      "code": "PRODUCT_EXECUTION_CAPABILITY",
+      "points": 0,
+      "max_points": 25,
+      "basis": "NO_CUSTOMER_PROFILE_IN_ZERO_CONFIG_MODE",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "RELATIONSHIP",
+      "points": 0,
+      "max_points": 10,
+      "basis": "NO_CUSTOMER_CONFIRMED_RELATIONSHIP",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "EXECUTION_FLEXIBILITY",
+      "points": 0,
+      "max_points": 5,
+      "basis": "NO_CUSTOMER_EXECUTION_POLICY_IN_ZERO_CONFIG_MODE",
+      "profile_paths": [],
+      "opportunity_paths": []
+     },
+     {
+      "code": "INTERVENTION_STAGE",
+      "points": 25,
+      "max_points": 25,
+      "basis": "PUBLIC_OPPORTUNITY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.lifecycle_state",
+       "facts.registration_deadline",
+       "facts.registration_deadline_date",
+       "facts.bid_deadline"
+      ]
+     },
+     {
+      "code": "DEADLINE_URGENCY",
+      "points": 5,
+      "max_points": 10,
+      "basis": "NEXT_ACTIONABLE_DEADLINE",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.registration_deadline",
+       "facts.registration_deadline_date",
+       "facts.bid_deadline"
+      ]
+     },
+     {
+      "code": "PROJECT_AMOUNT",
+      "points": 10,
+      "max_points": 10,
+      "basis": "PUBLIC_BUDGET_ONLY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.budget_cny"
+      ]
+     },
+     {
+      "code": "PRODUCT_SPECIFICITY",
+      "points": 7,
+      "max_points": 8,
+      "basis": "VERIFIED_PRODUCT_IDENTITY_AND_EXECUTION_DETAIL",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.project_name",
+       "facts.product_items",
+       "facts.product_categories",
+       "facts.department",
+       "facts.procurement_method"
+      ]
+     },
+     {
+      "code": "PUBLICATION_FRESHNESS",
+      "points": 6,
+      "max_points": 7,
+      "basis": "OFFICIAL_PUBLICATION_RECENCY",
+      "profile_paths": [],
+      "opportunity_paths": [
+       "facts.published_at"
+      ]
+     }
+    ],
+    "warnings": [
+     "ZERO_CONFIG_PUBLIC_FACTS_ONLY"
+    ],
+    "interpretation": "BUSINESS_PRIORITY_NOT_WIN_PROBABILITY"
+   },
+   "match_status": "MATCHED_CANDIDATE",
+   "recommendation_mode": "PUBLIC_OPPORTUNITY",
+   "model_decision_status": "AWAITING_MODEL",
+   "model_block_reason": null,
+   "decision": null
+  }
+ ]
+}

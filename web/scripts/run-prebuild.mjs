@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const pipelineDir = resolve(scriptDir, '../pipeline')
@@ -107,6 +108,32 @@ for (const [command, prefixArgs] of candidates) {
 
 if (!pythonRan) {
   throw new Error('PYTHON_RUNTIME_NOT_FOUND_FOR_PIPELINE_TESTS')
+}
+
+// Frontend service-contract tests (vitest). Environments installed with
+// --omit=dev skip loudly; the full CI path (npm ci + npm run build) gates on
+// these, which pin API/static/verified-pool mapping parity for snapshot fields.
+const webRootDir = resolve(scriptDir, '..')
+const vitestShim = join(
+  webRootDir,
+  'node_modules',
+  '.bin',
+  process.platform === 'win32' ? 'vitest.cmd' : 'vitest',
+)
+if (existsSync(vitestShim)) {
+  const frontendTests = spawnSync(vitestShim, ['run'], {
+    cwd: webRootDir,
+    stdio: 'inherit',
+    env: process.env,
+    shell: process.platform === 'win32',
+  })
+  if (frontendTests.error) throw frontendTests.error
+  if (frontendTests.status !== 0) {
+    throw new Error(`FRONTEND_TESTS_FAILED:exit_${frontendTests.status}`)
+  }
+  console.log('Frontend service-contract tests: PASS')
+} else {
+  console.log('Frontend service-contract tests: SKIP (dev dependencies not installed)')
 }
 
 await import('./check-serverless-entrypoints.mjs')
