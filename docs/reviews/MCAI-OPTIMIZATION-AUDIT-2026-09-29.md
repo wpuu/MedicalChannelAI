@@ -209,3 +209,22 @@
 - 新增 `.github/workflows/operations-summary.yml`：每周一 09:00（Asia/Shanghai）定时 + `workflow_dispatch` 手动（窗口天数可调）；`ubuntu-latest` + Node 24 + `npm ci --omit=dev`（仅需 postgres 客户端）；注入仓库 secret `DATABASE_URL`（owner 一次性设置，建议 Neon 只读角色连接串）；产出 JSON+Markdown 落到运行 Summary 页与 artifacts（90 天）。
 - 脚本重构：DB 入口移至 `invokedDirectly` 守卫后，纯函数 `summarizeSnapshotFile` / `buildMarkdownSummary` 可被单测直接导入（`web/scripts/__tests__/operationsSummary.test.ts`，前端测试 10→14）；JSON 形状与 SQL 口径不变，Markdown 与 JSON 同源生成。工作流由 `test_operations_summary_contract.py` 钉住关键要素（cron、secret 引用、artifact、Step Summary）。
 - 运行手册：`docs/ops/OPERATIONS_SUMMARY.md`（含 secret 设置步骤与报表读法）。未设置 secret 时工作流以 exit 2 + 明确文案失败，属预期提示。
+
+---
+
+## 12. P0-2 第一阶段已落地：Pool 服务端分页；第二阶段（分片）设计待触发
+
+**第一阶段（已完成）**：池子页不再全量下载 440 卡后本地筛选。
+
+- 服务端：新增纯函数模块 `web/api/_poolPagination.js`（解析/校验/过滤/分页）。激活契约：仅当 `include_pool=1` 且带 `limit/offset/markets/q/window` 任一参数时生效（默认 limit 100、上限 500，非法参数 400 `POOL_PAGINATION_*`）；无参数时行为与旧版完全一致（全量 + `pool_total`）。-light Today 路径（`api/private.js`）不受影响：其汇总仍基于全池计算，分页只作用于 `include_pool=1` 响应。`cards`（今日 Top-N）与反馈汇总的计算路径未变。
+- 筛选语义与旧客户端一致：市场多选（`markets=BJ,HE`）、窗口（`OPEN` 排除 LATE_WINDOW 与 pre-market、`PRE_MARKET_SIGNAL` 按 recommendation_mode 或 lifecycle、`LATE_WINDOW`）、文本搜索（项目/医院/科室/产品名、品类、规格）。服务端镜像了前端工具（含 `lifecycle_stage`/`lifecycle_state` 双键容错与 `products`/`product_items` 双形态）。
+- 客户端：`src/utils/poolFilters.ts` 为同语义镜像，供静态快照与 verified-pool 两条已全量加载的路径本地分页；`ApiTodayActionsService` 把 `options.pool` 拼进同一次 `/today` 请求（不增加请求数，预算检查已同步更新）；池子页改为页大小 100 的"加载更多"累积模式（过滤变化 300ms 防抖后重置第一页、请求序号防竞态、按 id 去重），计数显示 `已显示 X / pool_total`。两处旧 UI 契约检查（mobile-first / pre-market-signal）已改钉新位置；三处 Python 字符串钉子（today_light / followed_scaling / today_feedback_attention）同步更新。
+- 测试：新增 `poolPagination.test.ts` 14 例（服务端/客户端双向 parity + 参数校验），服务契约测试 +3（Api 参数透传、静态本地分页、verified-pool 分页），前端共 31；Python 917 全绿，Node 24 构建 PASS。
+- 效果：API 模式池子页首屏从整池响应降为单页 100 条；筛选（市场/搜索/窗口）由服务端对全池执行，结果正确性与旧版一致；静态演示模式的快照文件仍整包加载（分片见下）。
+
+**第二阶段（分片，未做；触发条件：市场 >10 或池 >1,500 或快照 >3.5 MB）**：
+
+- 发布侧：`combine_snapshots` 之后按 `market_code` 切出每市场快照分片（JSON 文件与 verified-snapshot DB 并行），单体大文件仅保留兼容期；
+- 静态客户端：按用户已选市场只加载对应分片（`verifiedSnapshotClient` 按市场 URL），Today 静态模式只读其默认市场分片；
+- API 模式天然受益于 DB 分片后免于整包快照反序列化（`loadVerifiedSnapshot` 按市场取行）；
+- 注意：切换期需双写双读对账 + 发布钉子测试同步更新，建议与"地区偏好账号化"迁移同窗口施工，避免两次动快照格式。

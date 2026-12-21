@@ -301,3 +301,14 @@ cd .. && npm run build                                                 # prebuil
 - **owner 待办（一次性）**：仓库 Settings→Secrets 新增 `DATABASE_URL`（建议 Neon 只读角色连接串；未设则工作流 exit 2 明示失败）。设置后每周自动出摘要，也可手动 Run workflow 试跑。
 - **测试基线（新）**：Python 917 OK；vitest 14 OK；Node 24 build PASS。
 - **剩余候选**：P0-2 分片/分页（推荐，扩市场前）、双通道 manifest、前端测试扩面+lint、运营摘要深化（按市场分层/阈值告警，需先积累数周数据）。遗留决议同前（PROJECT 更正保卡、region job 预算、PR #77 去留、bidType 生产行为变化）。
+
+---
+
+## 会话 9 · P0-2 第一阶段：Pool 服务端分页（2026-09-29）
+
+- **用户选向**：P0-2 快照分片 + Pool 分页。第一阶段先做可独立交付的分页层，分片留第二阶段（设计与触发条件见审计 §12）。
+- **服务端**：新模块 `web/api/_poolPagination.js`（纯函数：`parsePoolPagination` 仅 `include_pool=1`+任一分页参数时激活，limit 默认 100/上限 500、offset≥0、markets 两字母大写去重、q≤100、window 四值校验，非法 400；`applyPoolFilters` 市场多选 + 窗口语义（OPEN 排除 LATE/pre-market，pre-market=mode 或 lifecycle_stage/state=PROCUREMENT_INTENT）+ 文本搜索（项目/医院/buyer/科室/市场/区域/品类/产品名品规格，兼容 products 与 product_items）；`paginatePool` 切片+total）。`_privateCore.todayRoute` 接线：分页只影响响应的 `opportunity_pool`（新增 `pool_total` 必带、`pool_limit/offset` 激活时带），`cards`/反馈汇总/今日注意力路径不变；light 响应（private.js 汇总）因仅 include_pool 激活而不受影响。
+- **客户端**：`src/utils/poolFilters.ts` 镜像（类型结构式、无 any）；`TodayActionsLoadOptions.pool?: PoolPageRequest`；Api 服务把 pool 参数拼进同一次 `/today?include_pool=1&...`（Pilot fullPool 通道天然适配，请求预算检查已更新钉子）；静态服务与 verified-pool 本地同语义分页（快照仍整包，仅池子页内存分页）；类型三处（public/index 响应 +pool_total/limit/offset、verified-pool 返回 +pool_total）。
+- **池子页**：删除客户端 visible 过滤（normalizedSearchText 迁往 utils），改 `loadPoolPage(offset, replace)`：页大小 100、mount 首屏 + 过滤变化（query 300ms 防抖/window）重置第一页（requestId 防竞态）、"加载更多"按 id 去重累积、计数 `已显示 X / pool_total`、市场零选短路；AI 水合等既有 effects 仍作用于已加载卡。注意 mount effect 故意只依赖 `[navigate]` 捕获首屏参数，过滤重载由独立 effect 负责。
+- **测试**：`poolPagination.test.ts` 14（双端 parity 9 例 + 分页 + 解析校验 4）；服务契约 +3；前端 vitest 共 31；Python 917（today_light/followed_scaling/today_feedback_attention 三文件钉子已同步为新形状；两处 prebuild UI 检查改钉新位置）。Node 24 build PASS（主 bundle 365.8KB/gzip 118.2KB）。
+- **第二阶段（未做）**：快照按市场分片（发布双写、静态按选定市场加载分片、DB 按市场取行），触发=市场>10 或池>1500 或快照>3.5MB，建议与地区偏好账号化同窗口。设计与风险见审计 §12。
