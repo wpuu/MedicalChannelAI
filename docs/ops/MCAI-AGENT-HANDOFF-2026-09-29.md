@@ -250,3 +250,12 @@ cd .. && npm run build                                                 # prebuil
 - **需要老板拍板（新增）**：项目级 更正 里有一半是"技术参数调整，详见更正后的文件"（`__material_correction__`）或无法解析（`__unparsed_correction__`），现行规则把整个项目隐藏。对销售来说，"参数改了"恰恰是最该看的信号。备选：改成"保留卡片 + 醒目的'事实可能已变，先读更正公告'横幅 + 截止时间标为未核实"。这会同时改天津行为并需要改 `test_ccgp_events` 里三条"remains suppressed"测试，所以没有擅自改。数据支持见 `notice_suppressed_projects`。
 - **给下一位**：① 首个自托管区域运行后看 `regional_event_sync_report.json`：`matched_candidate_count` 应为个位到十几、`number_mismatch_count` 少量正常、`failure_count` 里 `TimeoutError` 偶发正常（CCGP 搜索超时）；② 若某市场 `matched` 长期为 0，先看 `unmatched_title_count`——多半是项目名对不上（标题带采购人前缀），可考虑把 `min_name_match_chars` 降到 8 或加"去掉采购人前缀"的归一；③ `_PACKAGE_REF_RE` 是保守的：字母包只认单个大写字母且后面不跟字母/"装"，"CT包""DR包"不会误判。
 
+
+---
+
+## 会话 4 · 优化审计（2026-09-29，本地已提交、待 PAT 恢复后推送）
+
+- 产出：`docs/reviews/MCAI-OPTIMIZATION-AUDIT-2026-09-29.md`（实测基线：337 文件 45,096 行、Python 854 测试、前端测试 0、无 lint；快照 compact 1,726,113 B / gzip 143,014 B、池 414 卡约 4,169 B/卡、推算 31 省 ≈8.9 MB > 5 MiB 发布上限）。
+- P0 结论（按序）：① `_privateCore.js todayRoute` 整仓下发 `decoratedPool` → Pool 分页 API + Today 瘦身；② 快照按 market 分片（扩至 10+ 市场前）；③ 前端三条服务链契约测试（里程碑 L 曾漏传 `notice_suppressed_*` 靠人工发现）；④ 无任何埋点/错误上报，G1/G2 决策当前不可测 → 第一方事件表 + 错误上报 + 运营摘要；⑤ 补 CSP/X-Frame-Options，`web/.env.production` 被 git 跟踪（当前仅公开变量）→ gitignore + rm --cached。
+- P1：双执行路径（collector_runtime 1,578 行 vs Actions 559 行）需 manifest 单一事实源或退役决策（绑 owner VPS 决议）；区域 job 最坏 25 min 贴边；god 文件 6 个 >1,000 行机会主义拆分；verify 仅 self-hosted runner → 加 hosted 快速门 + eslint/prettier；public 快照 pretty 落盘 改 compact；约 90 条远程分支治理。
+- **阻塞：GitHub PAT 已过期（GET /user 401，会话恢复后实测）。本审计与本条交接先本地提交，待用户提供新 PAT 后推送并更新 PR #74（或开 docs PR）。**
