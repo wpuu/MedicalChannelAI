@@ -1,4 +1,5 @@
 import { demoDatasetMode } from '@/config/demoDataset'
+import { trackProductEvent } from './productEvents'
 import {
   ENABLED_MARKETS,
   marketCodeFromOpportunityId,
@@ -113,6 +114,11 @@ class PilotApiTodayActionsService implements TodayActionsService {
 
   async updateFollowup(id: string, input: FollowupInput): Promise<void> {
     await this.primary.updateFollowup(id, input)
+    trackProductEvent({
+      name: 'followup_updated',
+      opportunity_id: id,
+      properties: { status: input.status },
+    })
     if (this.primaryHasFormalNudge) {
       this.primary = new GroundedApiTodayActionsService(this.normalizedBaseUrl)
       this.primaryHasFormalNudge = false

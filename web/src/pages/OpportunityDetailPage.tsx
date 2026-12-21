@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Archive, Info, MessageSquareText, ShieldCheck } from 'lucide-react'
 import { CustomerContextCard } from '@/components/opportunity/CustomerContextCard'
@@ -24,6 +24,7 @@ import { OfficialText } from '@/components/shared/EmptyValue'
 import { isVerifiedPublicDemo } from '@/config/demoDataset'
 import { useToast } from '@/context/ToastContext'
 import { todayActionsService } from '@/services'
+import { trackProductEvent } from '@/services/productEvents'
 import {
   AiDecisionError,
   aiDecisionErrorMessage,
@@ -148,6 +149,22 @@ export function OpportunityDetailPage() {
   }, [id, navigate])
 
   const projectCode = card?.facts.project_code ?? null
+  const viewedOpportunityRef = useRef<string | null>(null)
+  useEffect(() => {
+    const opportunityId = card?.opportunity_id
+    if (!opportunityId || viewedOpportunityRef.current === opportunityId) return
+    viewedOpportunityRef.current = opportunityId
+    const facts = (card?.facts ?? {}) as unknown as Record<string, unknown>
+    trackProductEvent({
+      name: 'opportunity_viewed',
+      opportunity_id: opportunityId,
+      properties: {
+        market_code: typeof facts.market_code === 'string' ? facts.market_code : null,
+        has_legal_window: (card?.legal_windows?.length ?? 0) > 0,
+        has_official_notice: (card?.official_notices?.length ?? 0) > 0,
+      },
+    })
+  }, [card])
   useEffect(() => {
     let cancelled = false
     setAwardResult(null)

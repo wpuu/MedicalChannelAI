@@ -54,6 +54,7 @@
     { "source": "/api/reminders", "destination": "/api/private?route=reminders" },
     { "source": "/api/reminders/:id/ack", "destination": "/api/private?route=reminder-ack&id=:id" },
     { "source": "/api/feedback/:id", "destination": "/api/private?route=feedback&id=:id" },
+    { "source": "/api/events", "destination": "/api/private?route=product-event" },
     { "source": "/api/ai/discover-continuation", "destination": "/api/ai/discover?route=continuation" },
     {
       "source": "/(.*)",

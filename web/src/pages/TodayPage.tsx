@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Clock, Info, Loader2, Radar, Sparkles } from 'lucide-react'
 import { ActionCard } from '@/components/today/ActionCard'
@@ -11,6 +11,7 @@ import { isVerifiedPublicDemo } from '@/config/demoDataset'
 import { marketSelectionLabel } from '@/config/marketPreference'
 import { useToast } from '@/context/ToastContext'
 import { todayActionsService } from '@/services'
+import { trackProductEvent } from '@/services/productEvents'
 import { isApiMode, isAuthRequiredError } from '@/services/apiConfig'
 import { getOpportunityFeedback } from '@/services/opportunityFeedbackStore'
 import {
@@ -178,6 +179,13 @@ export function TodayPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  const todayViewTrackedRef = useRef(false)
+  useEffect(() => {
+    if (todayViewTrackedRef.current) return
+    todayViewTrackedRef.current = true
+    trackProductEvent({ name: 'today_viewed' })
+  }, [])
 
   const updateStatus = async (
     id: string,

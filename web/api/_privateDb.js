@@ -4,7 +4,7 @@ let sqlClient = null
 let schemaPromise = null
 
 const PRIVATE_SCHEMA_KEY = 'medicalchannelai-private'
-const PRIVATE_SCHEMA_VERSION = '2026-09-04-ui-preference-v1'
+const PRIVATE_SCHEMA_VERSION = '2026-09-29-product-events-v1'
 const PRIVATE_SCHEMA_LOCK_KEY = 'medicalchannelai-private-schema-migration'
 
 function databaseUrl() {
@@ -161,6 +161,18 @@ const SCHEMA_STATEMENTS = [
     PRIMARY KEY(user_id, opportunity_id),
     CHECK (value IN ('ALREADY_KNOWN', 'NEW_NOT_VALUABLE', 'NEW_WORTH_FOLLOWING'))
   )`,
+  `CREATE TABLE IF NOT EXISTS private_product_events (
+    id bigserial PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES private_users(id) ON DELETE CASCADE,
+    organization_id uuid NOT NULL REFERENCES private_organizations(id) ON DELETE CASCADE,
+    event_name text NOT NULL,
+    opportunity_id text NULL,
+    properties jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (event_name IN ('today_viewed', 'opportunity_viewed', 'followup_updated', 'feedback_submitted'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS private_product_events_user_created_idx
+    ON private_product_events (user_id, created_at DESC)`,
 ]
 
 async function schemaVersionCurrent(sql) {

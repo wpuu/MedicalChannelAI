@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { authenticatedUser, readJsonBody, sendJson } from './_auth.js'
-import { privateDatabaseConfigured, privateDb } from './_privateDb.js'
+import { ensurePrivateSchema, privateDatabaseConfigured, privateDb } from './_privateDb.js'
 import {
   findVerifiedSnapshotCard,
   personalizedOpportunityPoolForUser,
@@ -903,6 +903,73 @@ async function currentFeedback(sql, userId, id) {
   }
 }
 
+
+const PRODUCT_EVENT_NAMES = new Set([
+  'today_viewed', 'opportunity_viewed', 'followup_updated', 'feedback_submitted',
+])
+const PRODUCT_EVENT_PROPERTY_KEYS = new Set([
+  'status', 'value', 'market_code', 'source', 'has_legal_window', 'has_official_notice',
+])
+const MAX_PRODUCT_EVENT_BATCH = 20
+
+function sanitizeProductEvent(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const name = typeof raw.name === 'string' ? raw.name : ''
+  if (!PRODUCT_EVENT_NAMES.has(name)) return null
+  let opportunityId = null
+  if (raw.opportunity_id != null) {
+    if (typeof raw.opportunity_id !== 'string' || !/^[A-Za-z0-9:_-]{1,128}$/.test(raw.opportunity_id.trim())) {
+      return null
+    }
+    opportunityId = raw.opportunity_id.trim()
+  }
+  const properties = {}
+  if (raw.properties != null) {
+    if (typeof raw.properties !== 'object' || Array.isArray(raw.properties)) return null
+    for (const [key, value] of Object.entries(raw.properties)) {
+      if (!PRODUCT_EVENT_PROPERTY_KEYS.has(key)) return null
+      if (value === null || typeof value === 'boolean') properties[key] = value
+      else if (typeof value === 'string' && value.length <= 64) properties[key] = value
+      else if (typeof value === 'number' && Number.isFinite(value)) properties[key] = value
+      else return null
+    }
+  }
+  return { name, opportunity_id: opportunityId, properties }
+}
+
+async function productEventRoute(request, response, user) {
+  if (!allow(request, response, ['POST'])) return
+  const body = readJsonBody(request)
+  const rawEvents = Array.isArray(body?.events) ? body.events : null
+  if (!rawEvents || rawEvents.length === 0 || rawEvents.length > MAX_PRODUCT_EVENT_BATCH) {
+    return sendJson(response, 400, { error: 'PRODUCT_EVENT_BATCH_INVALID' })
+  }
+  const events = rawEvents.map(sanitizeProductEvent)
+  if (events.some((event) => event === null)) {
+    return sendJson(response, 400, { error: 'PRODUCT_EVENT_INVALID' })
+  }
+  const sql = privateDb()
+  try {
+    await ensurePrivateSchema()
+    for (const event of events) {
+      await sql`
+        INSERT INTO private_product_events (
+          user_id, organization_id, event_name, opportunity_id, properties
+        ) VALUES (
+          ${user.id}, ${user.organization_id}, ${event.name}, ${event.opportunity_id},
+          ${sql.json(event.properties)}
+        )
+      `
+    }
+    return sendJson(response, 200, { schema_version: '0.1', accepted: events.length })
+  } catch (error) {
+    console.error('private product events failed', {
+      error: error instanceof Error ? error.message : 'UNKNOWN',
+    })
+    return sendJson(response, 500, { error: 'PRODUCT_EVENTS_REQUEST_FAILED' })
+  }
+}
+
 async function feedbackRoute(request, response, user) {
   if (!allow(request, response, ['GET', 'PUT', 'DELETE'])) return
   const id = opportunityId(request)
@@ -964,5 +1031,6 @@ export default async function handler(request, response) {
   if (route === 'reminders') return remindersRoute(request, response, user)
   if (route === 'reminder-ack') return reminderAckRoute(request, response, user)
   if (route === 'feedback') return feedbackRoute(request, response, user)
+  if (route === 'product-event') return productEventRoute(request, response, user)
   return sendJson(response, 404, { error: 'PRIVATE_ROUTE_NOT_FOUND' })
 }

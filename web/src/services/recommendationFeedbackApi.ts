@@ -1,4 +1,5 @@
 import { apiBaseUrl, isApiMode } from './apiConfig'
+import { trackProductEvent } from './productEvents'
 import {
   getOpportunityFeedback,
   setOpportunityFeedback,
@@ -73,5 +74,12 @@ export async function saveRecommendationFeedback(
   if (!response.ok) throw new Error(`HTTP_${response.status}`)
   const confirmed = parseValue(await response.json(), opportunityId)
   emitFeedbackChanged()
+  if (confirmed) {
+    trackProductEvent({
+      name: 'feedback_submitted',
+      opportunity_id: opportunityId,
+      properties: { value: confirmed },
+    })
+  }
   return confirmed
 }
