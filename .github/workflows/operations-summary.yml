@@ -1,0 +1,69 @@
+name: Operations Summary
+
+# Weekly aggregate-only operations digest over private_product_events plus
+# snapshot freshness (optimization audit P0-4/-automation). Requires the
+# repository secret DATABASE_URL (pilot Neon connection string, read-only use
+# by this job). The aggregation script never selects per-user/per-card rows.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Aggregation window in days'
+        required: false
+        default: '28'
+  schedule:
+    # Mondays 09:00 Asia/Shanghai (01:00 UTC)
+    - cron: '0 1 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operations-summary
+  cancel-in-progress: false
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install production dependencies (postgres client only)
+        working-directory: web
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Generate operations summary
+        working-directory: web
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          node scripts/operations-summary.mjs \
+            --days="${{ inputs.days || '28' }}" \
+            --out=operations-summary.json \
+            --markdown-out=operations-summary.md
+
+      - name: Publish run summary
+        if: always()
+        run: |
+          if [ -f web/operations-summary.md ]; then
+            cat web/operations-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload summary artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: operations-summary-${{ github.run_number }}
+          path: |
+            web/operations-summary.json
+            web/operations-summary.md
+          retention-days: 90
+          if-no-files-found: error

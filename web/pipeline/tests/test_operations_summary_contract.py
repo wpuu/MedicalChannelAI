@@ -9,6 +9,7 @@ from pathlib import Path
 
 WEB_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = WEB_ROOT / "scripts" / "operations-summary.mjs"
+WORKFLOW = WEB_ROOT.parent / ".github" / "workflows" / "operations-summary.yml"
 
 
 class OperationsSummaryContractTests(unittest.TestCase):
@@ -23,6 +24,23 @@ class OperationsSummaryContractTests(unittest.TestCase):
         self.assertIn("client_error", lowered)
         self.assertNotIn("opportunity_id", self.script)
         self.assertNotIn("group by user_id", lowered)
+
+    def test_script_is_importable_without_running_main(self) -> None:
+        # The scheduled workflow and unit tests import the pure builders; the
+        # DB entry point must stay behind the direct-invocation guard.
+        self.assertIn("buildMarkdownSummary", self.script)
+        self.assertIn("invokedDirectly", self.script)
+
+    def test_weekly_workflow_is_pinned(self) -> None:
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("- cron: '0 1 * * 1'", workflow)
+        self.assertIn("secrets.DATABASE_URL", workflow)
+        self.assertIn("operations-summary.mjs", workflow)
+        self.assertIn("--markdown-out=operations-summary.md", workflow)
+        self.assertIn("GITHUB_STEP_SUMMARY", workflow)
+        self.assertIn("actions/upload-artifact@v4", workflow)
+        self.assertIn("contents: read", workflow)
 
     def test_script_fails_loudly_without_database_url(self) -> None:
         node = shutil.which("node")
