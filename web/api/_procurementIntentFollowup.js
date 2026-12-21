@@ -25,7 +25,8 @@ const GENERIC_PROJECT_SUBJECTS = new Set([
 function normalizeText(value) {
   return String(value || '')
     .toLowerCase()
-    .replace(/[\s·•,，。；;：:、()（）【】\[\]《》<>“”"'\/\\_-]+/g, '')
+    // eslint-disable-next-line no-useless-escape -- '/' must stay escaped inside a regex literal, character classes included
+    .replace(/[\s·•,，。；;：:、()（）【】\][《》<>“”"'\/\\_-]+/g, '')
 }
 
 function factsOf(card) {

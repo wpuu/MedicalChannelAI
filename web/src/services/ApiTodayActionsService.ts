@@ -307,6 +307,8 @@ function mapPublicCard(card: PublicTodayActionCard): TodayActionCard {
       coverage_status: normalizeCoverage(card.facts.coverage_status),
     },
     evidence_source_urls: card.evidence_source_urls,
+    legal_windows: Array.isArray(card.legal_windows) ? card.legal_windows.map((item) => ({ ...item })) : null,
+    official_notices: Array.isArray(card.official_notices) ? card.official_notices.map((item) => ({ ...item, packages: [...item.packages] })) : null,
     customer_context: {
       target_hospital:
         target && target.watched_by_customer
@@ -471,7 +473,7 @@ export class ApiTodayActionsService implements TodayActionsService {
     return this.requestJson<ServerFollowupState>(`/followup/${encodeURIComponent(id)}`)
   }
 
-  async getTodayActions(_options?: TodayActionsLoadOptions): Promise<TodayActionsResponse> {
+  async getTodayActions(options?: TodayActionsLoadOptions): Promise<TodayActionsResponse> {
     const pending = this.pendingTodayAfterMutation
     this.pendingTodayAfterMutation = null
     if (pending && pending.expiresAt >= Date.now()) {
@@ -479,7 +481,17 @@ export class ApiTodayActionsService implements TodayActionsService {
       return pending.value
     }
 
-    const data = await this.requestJson<TodayActionsPublicResponse>('/today')
+    let todayPath = '/today'
+    if (options?.pool) {
+      const params = new URLSearchParams({ include_pool: '1' })
+      if (options.pool.limit !== undefined) params.set('limit', String(options.pool.limit))
+      if (options.pool.offset !== undefined) params.set('offset', String(options.pool.offset))
+      if (options.pool.markets?.length) params.set('markets', options.pool.markets.join(','))
+      if (options.pool.q) params.set('q', options.pool.q)
+      if (options.pool.window && options.pool.window !== 'ALL') params.set('window', options.pool.window)
+      todayPath = `/today?${params}`
+    }
+    const data = await this.requestJson<TodayActionsPublicResponse>(todayPath)
     const mappedPool = (data.opportunity_pool ?? data.cards).map(mapPublicCard)
     const cards = data.cards.map(mapPublicCard)
     const result: TodayActionsResponse = {
@@ -489,6 +501,9 @@ export class ApiTodayActionsService implements TodayActionsService {
       matched_count: data.matched_count,
       card_count: cards.length,
       opportunity_pool_count: data.opportunity_pool_count ?? mappedPool.length,
+      pool_total: data.pool_total ?? mappedPool.length,
+      pool_limit: data.pool_limit,
+      pool_offset: data.pool_offset,
       model_request_count: data.model_request_count,
       coverage_warning: COVERAGE_WARNING,
       generated_at: data.snapshot_as_of,
@@ -497,6 +512,11 @@ export class ApiTodayActionsService implements TodayActionsService {
       today_limit_options: data.today_limit_options,
       recommendation_feedback_summary: data.recommendation_feedback_summary,
       procurement_intent_followup_summary: data.procurement_intent_followup_summary,
+      working_calendar: data.working_calendar ?? null,
+      awarded_project_count: data.awarded_project_count ?? 0,
+      notice_suppressed_project_count: data.notice_suppressed_project_count ?? 0,
+      notice_suppressed_projects: Array.isArray(data.notice_suppressed_projects) ? data.notice_suppressed_projects : [],
+      award_ledger: Array.isArray(data.award_ledger) ? data.award_ledger : [],
       cards,
       opportunity_pool: mappedPool,
       model_requests: [],

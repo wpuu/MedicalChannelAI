@@ -82,7 +82,7 @@ async function expectReject(promise, predicate, label) {
   try {
     await promise
   } catch (error) {
-    if (!predicate(error)) throw new Error(`${label}: unexpected error ${error?.code || error?.message}`)
+    if (!predicate(error)) throw new Error(`${label}: unexpected error ${error?.code || error?.message}`, { cause: error })
     return error
   }
   throw new Error(`${label}: expected rejection`)

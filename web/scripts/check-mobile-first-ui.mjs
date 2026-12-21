@@ -71,8 +71,11 @@ assert.match(stageBadge, /border-amber-200/)
 
 const opportunityPool = read('src/pages/OpportunityPoolPage.tsx')
 assert.match(opportunityPool, /'PRE_MARKET_SIGNAL', '提前布局'/)
-assert.match(opportunityPool, /windowFilter === 'OPEN' && \(card\.recommendation_mode === 'LATE_WINDOW' \|\| preMarket\)/)
-assert.match(opportunityPool, /windowFilter === 'PRE_MARKET_SIGNAL' && !preMarket/)
+// Window filtering moved server-side (audit P0-2); the page now forwards the
+// selected window as a pool query param and the mirror semantics live in
+// src/utils/poolFilters.ts (parity-tested against api/_poolPagination.js).
+assert.match(opportunityPool, /window: windowFilter/)
+assert.match(opportunityPool, /pool: poolParams/)
 assert.match(opportunityPool, /全部已核验机会与早期信号/)
 assert.match(opportunityPool, /PreMarketSignalNotice/)
 

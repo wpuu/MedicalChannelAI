@@ -28,7 +28,10 @@ const todayStart = service.indexOf('async getTodayActions(')
 const opportunityStart = service.indexOf('async getOpportunity(', todayStart)
 assert(todayStart >= 0 && opportunityStart > todayStart)
 const todaySource = service.slice(todayStart, opportunityStart)
-assert(todaySource.includes("this.requestJson<TodayActionsPublicResponse>('/today')"))
+assert(todaySource.includes("this.requestJson<TodayActionsPublicResponse>(todayPath)"))
+// Pool pagination (audit P0-2) rides the same single /today request via
+// include_pool + limit/offset/markets/q/window params instead of a second call.
+assert(todaySource.includes("include_pool: '1'"))
 assert(!todaySource.includes('Promise.all('))
 assert(!todaySource.includes('this.enrichWithServerFollowup('))
 
@@ -38,7 +41,8 @@ const opportunitySource = service.slice(opportunityStart)
 assert(opportunitySource.includes('const [card, state] = await Promise.all(['))
 assert(opportunitySource.includes('applyFollowupState(mapPublicCard(card), state)'))
 
-assert(poolPage.includes('todayActionsService.getTodayActions({ hydrateFollowups: false })'))
+assert(poolPage.includes('hydrateFollowups: false,'))
+assert(poolPage.includes('pool: poolParams'))
 assert(!poolPage.includes('getFollowedStatusIndex'))
 assert(targetPage.includes('.getTodayActions({ hydrateFollowups: false })'))
 assert(!targetPage.includes('getFollowedStatusIndex'))

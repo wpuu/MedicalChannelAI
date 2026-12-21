@@ -28,7 +28,7 @@ function normalize(value: string | null | undefined): string {
   return String(value || '')
     .trim()
     .toLowerCase()
-    .replace(/[\s\-_—–·,，。；;：:（）()【】\[\]]+/g, '')
+    .replace(/[\s\-_—–·,，。；;：:（）()【】\][]+/g, '')
 }
 
 function fuzzySame(left: string | null | undefined, right: string | null | undefined): boolean {

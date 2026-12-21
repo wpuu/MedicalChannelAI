@@ -12,8 +12,11 @@ import {
   persistLocalFollowup,
 } from './localFollowupStore'
 import { personalizeTrialCards } from './localCustomerProfile'
-import type { TodayActionsService } from './TodayActionsService'
+import type { TodayActionsLoadOptions, TodayActionsService } from './TodayActionsService'
 import { loadVerifiedSnapshotPayload } from './verifiedSnapshotClient'
+import { refreshLegalWindows } from '@/utils/legalWindows'
+import { applyPoolFilters } from '@/utils/poolFilters'
+import { refreshAwardLedger } from './verifiedOpportunityPool'
 
 const COVERAGE_WARNING = '当前业务地区 · 公开事实来自证据流水线快照；各地区仍为部分来源覆盖。'
 const INTERVENTION_MAX_POINTS = 25
@@ -180,6 +183,8 @@ function mapPublicCard(card: PublicTodayActionCard): TodayActionCard {
             : 'PARTIAL',
     },
     evidence_source_urls: card.evidence_source_urls,
+    legal_windows: Array.isArray(card.legal_windows) ? card.legal_windows.map((item) => ({ ...item })) : null,
+    official_notices: Array.isArray(card.official_notices) ? card.official_notices.map((item) => ({ ...item, packages: [...item.packages] })) : null,
     customer_context: {
       hospital_relationship: null,
       matching_product_capabilities: [],
@@ -443,6 +448,10 @@ export class StaticSnapshotTodayActionsService implements TodayActionsService {
     const runtimeCards = publicPool
       .map((card) => applyRuntimeActionability(card, now, includeInactive))
       .filter((card): card is TodayActionCard => card !== null)
+      .map((card) => ({
+        ...card,
+        legal_windows: refreshLegalWindows(card.legal_windows, now, data.working_calendar),
+      }))
     const followedCards = hydrateLocalFollowups(rerank(runtimeCards))
     return personalizeTrialCards(followedCards)
   }
@@ -492,10 +501,16 @@ export class StaticSnapshotTodayActionsService implements TodayActionsService {
       matched_count: data.matched_count,
       card_count: data.card_count,
       opportunity_pool_count: data.opportunity_pool_count ?? mappedPool.length,
+      pool_total: mappedPool.length,
       model_request_count: data.model_request_count,
       coverage_warning: COVERAGE_WARNING,
       generated_at: data.snapshot_as_of,
       refreshed_at: data.snapshot_as_of,
+      working_calendar: data.working_calendar ?? null,
+      awarded_project_count: data.awarded_project_count ?? 0,
+      notice_suppressed_project_count: data.notice_suppressed_project_count ?? 0,
+      notice_suppressed_projects: Array.isArray(data.notice_suppressed_projects) ? data.notice_suppressed_projects : [],
+      award_ledger: refreshAwardLedger(data.award_ledger, Date.now(), data.working_calendar),
       cards: mappedCards,
       opportunity_pool: mappedPool,
       model_requests: [],
@@ -503,8 +518,21 @@ export class StaticSnapshotTodayActionsService implements TodayActionsService {
     return this.snapshot
   }
 
-  async getTodayActions(): Promise<TodayActionsResponse> {
-    return structuredClone(this.deriveLocalState(await this.ensureLoaded()))
+  async getTodayActions(options?: TodayActionsLoadOptions): Promise<TodayActionsResponse> {
+    const derived = this.deriveLocalState(await this.ensureLoaded())
+    if (!options?.pool) return structuredClone(derived)
+    // Static mode already holds the full snapshot; apply the same paging
+    // semantics locally (utilities mirror api/_poolPagination.js).
+    const filtered = applyPoolFilters(derived.opportunity_pool ?? [], options.pool)
+    const offset = options.pool.offset ?? 0
+    const limit = options.pool.limit ?? filtered.length
+    return structuredClone({
+      ...derived,
+      opportunity_pool: filtered.slice(offset, offset + limit),
+      pool_total: filtered.length,
+      pool_limit: limit,
+      pool_offset: offset,
+    })
   }
 
   async getOpportunity(id: string): Promise<TodayActionCard | null> {

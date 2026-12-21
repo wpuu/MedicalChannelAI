@@ -424,10 +424,6 @@ function isConnectivityError(error) {
   ].includes(code)
 }
 
-function retryDelay() {
-  return new Promise((resolve) => setTimeout(resolve, PROVIDER_RETRY_DELAY_MS))
-}
-
 async function callProvider({ apiKey, baseUrl, facts, evidenceUrls, customerContext, windowStatus, analysisAsOf, signal }) {
   const response = await fetch(`${normalizeBaseUrl(baseUrl)}/chat/completions`, {
     method: 'POST',
@@ -643,7 +639,6 @@ async function analyzeSharedPublicBatchItem({
     }
   }
 
-  const snapshotAsOf = cleanString(snapshot.snapshot_as_of, 100)
   const windowCacheState = publicWindowCacheState(grounded.facts, windowStatus, nowMs)
   const factHash = publicAiFactHash(grounded.facts, grounded.evidenceUrls)
 

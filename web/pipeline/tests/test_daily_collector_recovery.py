@@ -229,7 +229,10 @@ class DailyCollectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(fetch.call_count, 5)
             sent_types = [parse_qs(urlsplit(call.args[0]).query)["bidType"][0]
                           for call in fetch.call_args_list]
-            self.assertEqual(sent_types, ["6", "10", "10", "6", "10"])
+            # bidType codes corrected 2026-09-29 by live CCGP probing (see
+        # ccgp_discovery.BID_TYPE_CODES): 更正公告=8, 终止公告=12. The previous
+        # table (6/10 = 邀请招标/竞争性磋商) searched the wrong notice types.
+        self.assertEqual(sent_types, ["8", "12", "12", "8", "12"])
 
     async def test_two_daily_cycles_keep_serving_old_snapshot_until_verified_publish(self):
         from datetime import datetime

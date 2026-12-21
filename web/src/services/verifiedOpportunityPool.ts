@@ -1,6 +1,9 @@
 import { verifiedSnapshotUrl } from '@/config/snapshotConfig'
-import type { TodayActionCard } from '@/types'
+import type { AwardPriceReference, AwardLedgerEntry, NoticeSuppressedProject, TodayActionCard } from '@/types'
 import type { PublicTodayActionCard, TodayActionsPublicResponse } from '@/types/public'
+import { refreshLegalWindows } from '@/utils/legalWindows'
+import { applyPoolFilters, type PoolPageRequest } from '@/utils/poolFilters'
+import { normalizeProjectNumber } from '@/utils/projectNumber'
 import {
   backfillLocalFollowupSnapshots,
   hydrateLocalFollowups,
@@ -126,6 +129,8 @@ function mapPublicCard(card: PublicTodayActionCard): TodayActionCard {
             : 'PARTIAL',
     },
     evidence_source_urls: [...card.evidence_source_urls],
+    legal_windows: Array.isArray(card.legal_windows) ? card.legal_windows.map((item) => ({ ...item })) : null,
+    official_notices: Array.isArray(card.official_notices) ? card.official_notices.map((item) => ({ ...item, packages: [...item.packages] })) : null,
     customer_context: {
       hospital_relationship: null,
       matching_product_capabilities: [],
@@ -240,10 +245,71 @@ async function fetchSnapshot(): Promise<TodayActionsPublicResponse> {
   return data
 }
 
-export async function getVerifiedOpportunityPool(): Promise<{
+export function refreshAwardLedger(
+  entries: AwardLedgerEntry[] | null | undefined,
+  now: number,
+  calendar: TodayActionsPublicResponse['working_calendar'],
+): AwardLedgerEntry[] {
+  if (!Array.isArray(entries)) return []
+  return entries.map((entry) => ({
+    ...entry,
+    legal_windows: refreshLegalWindows(entry.legal_windows, now, calendar),
+  }))
+}
+
+/**
+ * Published 中标/成交 results from the verified snapshot with the statutory
+ * challenge windows recomputed for "now". Shared by the followups and detail
+ * pages so a followed project that has since been awarded is visible as such.
+ * Goes through the deduplicated snapshot client (ETag revalidation), never a
+ * second download path.
+ */
+export async function getAwardLedger(): Promise<{
+  snapshot_as_of: string
+  entries: AwardLedgerEntry[]
+}> {
+  const data = await fetchSnapshot()
+  return {
+    snapshot_as_of: data.snapshot_as_of,
+    entries: refreshAwardLedger(data.award_ledger, Date.now(), data.working_calendar),
+  }
+}
+
+/**
+ * 成交价参考 rows (brand × model × unit price from official award notices) plus
+ * the device-family taxonomy they were classified with. Public snapshot data in
+ * both modes; absent on older snapshots.
+ */
+export async function getAwardPriceReference(): Promise<{
+  snapshot_as_of: string
+  reference: AwardPriceReference | null
+}> {
+  const data = await fetchSnapshot()
+  const reference = data.award_price_reference
+  return {
+    snapshot_as_of: data.snapshot_as_of,
+    reference: reference && Array.isArray(reference.rows) && Array.isArray(reference.families) ? reference : null,
+  }
+}
+
+export function findAwardForProject(
+  entries: readonly AwardLedgerEntry[] | null | undefined,
+  projectNumber: string | null | undefined,
+): AwardLedgerEntry | null {
+  const key = normalizeProjectNumber(projectNumber)
+  if (!key || !Array.isArray(entries)) return null
+  return entries.find((entry) => normalizeProjectNumber(entry.project_number) === key) ?? null
+}
+
+export async function getVerifiedOpportunityPool(params?: PoolPageRequest): Promise<{
   snapshot_as_of: string
   total: number
+  pool_total: number
   cards: TodayActionCard[]
+  award_ledger: AwardLedgerEntry[]
+  awarded_project_count: number
+  notice_suppressed_project_count: number
+  notice_suppressed_projects: NoticeSuppressedProject[]
 }> {
   const data = await fetchSnapshot()
   const publicCards = Array.isArray(data.opportunity_pool) ? data.opportunity_pool : data.cards
@@ -254,10 +320,21 @@ export async function getVerifiedOpportunityPool(): Promise<{
     .filter((card): card is TodayActionCard => card !== null)
   const followed = hydrateLocalFollowups(rerank(active))
   const personalized = personalizeTrialCards(followed)
+  const filtered = params ? applyPoolFilters(personalized, params) : personalized
+  const poolOffset = params?.offset ?? 0
+  const poolLimit = params?.limit ?? filtered.length
+  const page = filtered.slice(poolOffset, poolOffset + poolLimit)
   return {
+    award_ledger: refreshAwardLedger(data.award_ledger, Date.now(), data.working_calendar),
+    awarded_project_count: data.awarded_project_count ?? 0,
+    notice_suppressed_project_count: data.notice_suppressed_project_count ?? 0,
+    notice_suppressed_projects: Array.isArray(data.notice_suppressed_projects)
+      ? data.notice_suppressed_projects.map((item) => ({ ...item }))
+      : [],
     snapshot_as_of: data.snapshot_as_of,
-    total: personalized.length,
-    cards: personalized,
+    total: filtered.length,
+    pool_total: filtered.length,
+    cards: page,
   }
 }
 

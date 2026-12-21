@@ -23,13 +23,14 @@ class FollowedScalingTests(unittest.TestCase):
         service = (WEB_ROOT / "src" / "services" / "ApiTodayActionsService.ts").read_text(encoding="utf-8")
         backend = (WEB_ROOT / "api" / "_privateCore.js").read_text(encoding="utf-8")
 
-        self.assertIn("todayActionsService.getTodayActions({ hydrateFollowups: false })", page)
+        self.assertIn("hydrateFollowups: false,", page)
+        self.assertIn("pool: poolParams", page)
         self.assertNotIn("getFollowedStatusIndex", page)
         self.assertNotIn("getFollowedOpportunities", page)
         self.assertNotIn("'/followed?view=status-index'", service)
         self.assertIn("normalizeFollowupStatus(card.followup_status)", service)
         self.assertIn("decorateCardWithFollowup", backend)
-        self.assertIn("opportunity_pool: decoratedPool", backend)
+        self.assertIn("opportunity_pool: poolPage.page", backend)
 
     def test_followed_page_can_load_older_records_and_recover_focused_item_exactly(self):
         page = (WEB_ROOT / "src" / "pages" / "FollowedPage.tsx").read_text(encoding="utf-8")
