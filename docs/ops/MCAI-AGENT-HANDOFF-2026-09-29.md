@@ -291,3 +291,13 @@ cd .. && npm run build                                                 # prebuil
 - **运营聚合**：`web/scripts/operations-summary.mjs` + `npm run ops:summary`；SQL 全聚合（by_event 计数+distinct 用户、14 天逐日、漏斗转化、opportunity_viewed 窗口/通知分布、client_error Top10 按名×路径×build），附快照新鲜度（as_of/池/分市场/台账/压制数）；无 DATABASE_URL 时 exit 2。契约测试 `test_operations_summary_contract.py` 钉隐私口径（无逐行标识符、无按用户分组）并实测无库退出码。**未接定时**：owner 手动跑或后续接 workflow_dispatch+secret。
 - **测试基线（新）**：Python 915 OK；vitest 10 OK（新增 errorReporting 4）；Node 24 build PASS。CI 注意：本机沙箱恢复会清 node_modules 与 /tmp，需重装 Node 24（/tmp/node24 软链模式）+ `npm ci`。
 - **剩余候选**：运营摘要自动化（定时/artifact）、P0-2 分片分页、双通道 manifest、前端测试扩面+lint。遗留决议不变（PROJECT 更正保卡、区域 job 预算、PR #77 去留、bidType 生产行为变化确认）。
+
+---
+
+## 会话 8 · 运营摘要自动化（2026-09-29）
+
+- **用户选向**：运营摘要自动化（ask_user 四选一）。已落地：`.github/workflows/operations-summary.yml`（schedule `0 1 * * 1` UTC = 周一 09:00 CST；workflow_dispatch 可调 `--days`；ubuntu-latest/Node 24/`npm ci --omit=dev`；env 注入 `secrets.DATABASE_URL`；Markdown 写 `$GITHUB_STEP_SUMMARY`，JSON+MD 上传 artifact 保留 90 天；permissions contents:read）。
+- **脚本重构**：`operations-summary.mjs` 入口加 `invokedDirectly` 守卫 + 导出 `summarizeSnapshotFile`/`buildMarkdownSummary`，新增 `--markdown-out`；SQL/JSON 形状不变。vitest include 扩至 `scripts/**/*.test.ts`，新增 4 测试（Markdown 渲染两例、快照计数、不可读快照）；`test_operations_summary_contract.py` 增工作流钉子。手册 `docs/ops/OPERATIONS_SUMMARY.md`。
+- **owner 待办（一次性）**：仓库 Settings→Secrets 新增 `DATABASE_URL`（建议 Neon 只读角色连接串；未设则工作流 exit 2 明示失败）。设置后每周自动出摘要，也可手动 Run workflow 试跑。
+- **测试基线（新）**：Python 917 OK；vitest 14 OK；Node 24 build PASS。
+- **剩余候选**：P0-2 分片/分页（推荐，扩市场前）、双通道 manifest、前端测试扩面+lint、运营摘要深化（按市场分层/阈值告警，需先积累数周数据）。遗留决议同前（PROJECT 更正保卡、region job 预算、PR #77 去留、bidType 生产行为变化）。

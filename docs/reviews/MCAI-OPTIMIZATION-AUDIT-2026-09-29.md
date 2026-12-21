@@ -201,3 +201,11 @@
 - **运营聚合**：`web/scripts/operations-summary.mjs`（`npm run ops:summary`，需 `DATABASE_URL`/`POSTGRES_URL`，无库时 exit 2 并明示）输出单份 JSON：近 N 天按事件计数与 distinct 用户、近 14 天逐日量、today→view→followup/feedback 漏斗（distinct 用户口径）、已查看卡的法定窗口/官方通知覆盖分布、Top10 客户端错误（错误名×路径×build），并附快照新鲜度（snapshot_as_of、池量、分市场计数、中标台账/压制项目数）。全部聚合在 SQL 内完成（契约测试钉住：含 `count(distinct user_id)`、文本中不得出现逐行标识符列、不得按用户分组）。尚未接定时任务——owner 本地或后续 workflow_dispatch 运行均可。
 - **错误上报**：新增 `client_error` 事件（属性限 `error_name`/`error_message`≤200/`path`≤128/`build`/`source`，服务端按 key 分级限长），前端 `errorReporting.ts` 全局监听 `error`/`unhandledrejection`（`main.tsx` 注册），消息经脱敏（URL→`[url]`、长标识→`[id]`、去空白截断）且不含堆栈，相同签名 60 秒去重。DB 侧因 v1 表已有四值 CHECK，schema 升至 `v2-client-errors` 并追加 `DROP/ADD CONSTRAINT` 就地放宽（存量行仍合法）；三方白名单同步由契约测试扩展钉住。单测：脱敏、去重窗口（vitest +4，前端测试共 10）。
 - 验证：Python 915 OK · vitest 10 OK · Node 24 `npm run build` PASS。
+
+---
+
+## 11. 运营摘要自动化已接（P0-4 收尾）
+
+- 新增 `.github/workflows/operations-summary.yml`：每周一 09:00（Asia/Shanghai）定时 + `workflow_dispatch` 手动（窗口天数可调）；`ubuntu-latest` + Node 24 + `npm ci --omit=dev`（仅需 postgres 客户端）；注入仓库 secret `DATABASE_URL`（owner 一次性设置，建议 Neon 只读角色连接串）；产出 JSON+Markdown 落到运行 Summary 页与 artifacts（90 天）。
+- 脚本重构：DB 入口移至 `invokedDirectly` 守卫后，纯函数 `summarizeSnapshotFile` / `buildMarkdownSummary` 可被单测直接导入（`web/scripts/__tests__/operationsSummary.test.ts`，前端测试 10→14）；JSON 形状与 SQL 口径不变，Markdown 与 JSON 同源生成。工作流由 `test_operations_summary_contract.py` 钉住关键要素（cron、secret 引用、artifact、Step Summary）。
+- 运行手册：`docs/ops/OPERATIONS_SUMMARY.md`（含 secret 设置步骤与报表读法）。未设置 secret 时工作流以 exit 2 + 明确文案失败，属预期提示。
