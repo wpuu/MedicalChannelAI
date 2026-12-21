@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BookmarkPlus,
@@ -37,24 +37,8 @@ import type { NoticeSuppressedProject, AwardPriceReference, AwardLedgerEntry, To
 import { formatBudget, formatDateTime, uid } from '@/utils/format'
 
 type WindowFilter = 'ALL' | 'OPEN' | 'PRE_MARKET_SIGNAL' | 'LATE_WINDOW'
+const POOL_PAGE_SIZE = 100
 const AI_UNCONFIGURED_REASON = 'AI运行配置尚未完成；商机检索、官方依据和跟进功能仍可正常使用。'
-
-function normalizedSearchText(card: TodayActionCard): string {
-  return [
-    card.facts.project_code,
-    card.facts.project_name,
-    card.facts.hospital,
-    card.facts.buyer_name,
-    card.facts.department,
-    card.facts.market_name,
-    card.facts.region,
-    ...(card.facts.product_categories ?? []),
-    ...(card.facts.products ?? []).flatMap((item) => [item.name, item.category, item.specification]),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-}
 
 function deadlineLabel(card: TodayActionCard): string | null {
   if (card.recommendation_mode === 'LATE_WINDOW' && card.facts.bid_deadline) {
@@ -312,32 +296,97 @@ export function OpportunityPoolPage() {
   const [followBusyId, setFollowBusyId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [poolTotal, setPoolTotal] = useState<number | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const poolRequestRef = useRef(0)
+
+  const selectedMarketCodes = useMemo(() => new Set(marketCodesForSelection()), [])
+
+  // Server-side paged/filtered pool loading (audit P0-2 phase 1): market,
+  // text and window filters run against the full pool on the server (or the
+  // equivalent local mirror in static/verified mode); this page only ever
+  // holds the pages fetched so far, appended via the load-more button.
+  const loadPoolPage = useCallback(
+    async (offset: number, replace: boolean) => {
+      const requestId = ++poolRequestRef.current
+      const markets = [...selectedMarketCodes]
+      if (markets.length === 0) {
+        if (replace) {
+          setCards([])
+          setPoolTotal(0)
+          setLoading(false)
+        }
+        return
+      }
+      if (replace) setLoading(true)
+      else setLoadingMore(true)
+      const poolParams = {
+        limit: POOL_PAGE_SIZE,
+        offset,
+        markets,
+        q: debouncedQuery.trim() || undefined,
+        window: windowFilter,
+      }
+      try {
+        if (isApiMode) {
+          const data = await todayActionsService.getTodayActions({
+            hydrateFollowups: false,
+            pool: poolParams,
+          })
+          if (poolRequestRef.current !== requestId) return
+          const pageCards = data.opportunity_pool ?? data.cards
+          setPoolTotal(data.pool_total ?? pageCards.length)
+          if (replace) {
+            setAwardLedger(data.award_ledger ?? [])
+            setAwardedProjectCount(data.awarded_project_count ?? 0)
+            setSuppressedProjects(data.notice_suppressed_projects ?? [])
+            setSuppressedCount(data.notice_suppressed_project_count ?? 0)
+            setSnapshotAsOf(data.refreshed_at)
+            setError(false)
+          }
+          setCards((current) =>
+            replace
+              ? pageCards
+              : [...current, ...pageCards.filter((card) => !current.some((c) => c.opportunity_id === card.opportunity_id))],
+          )
+        } else {
+          const result = await getVerifiedOpportunityPool(poolParams)
+          if (poolRequestRef.current !== requestId) return
+          setPoolTotal(result.pool_total ?? result.total)
+          if (replace) {
+            setAwardLedger(result.award_ledger)
+            setAwardedProjectCount(result.awarded_project_count)
+            setSuppressedProjects(result.notice_suppressed_projects)
+            setSuppressedCount(result.notice_suppressed_project_count)
+            setSnapshotAsOf(result.snapshot_as_of)
+            setError(false)
+          }
+          setCards((current) =>
+            replace
+              ? result.cards
+              : [...current, ...result.cards.filter((card) => !current.some((c) => c.opportunity_id === card.opportunity_id))],
+          )
+        }
+      } catch (cause) {
+        if (poolRequestRef.current !== requestId) return
+        if (isAuthRequiredError(cause)) {
+          navigate('/login', { replace: true })
+          return
+        }
+        if (replace) setError(true)
+      } finally {
+        if (poolRequestRef.current === requestId) {
+          if (replace) setLoading(false)
+          else setLoadingMore(false)
+        }
+      }
+    },
+    [debouncedQuery, navigate, selectedMarketCodes, windowFilter],
+  )
 
   useEffect(() => {
     let cancelled = false
-
-    const loadPool = async () => {
-      if (isApiMode) {
-        const data = await todayActionsService.getTodayActions({ hydrateFollowups: false })
-        return {
-          cards: data.opportunity_pool ?? data.cards,
-          snapshot_as_of: data.refreshed_at,
-          award_ledger: data.award_ledger ?? [],
-          awarded_project_count: data.awarded_project_count ?? 0,
-          notice_suppressed_project_count: data.notice_suppressed_project_count ?? 0,
-          notice_suppressed_projects: data.notice_suppressed_projects ?? [],
-        }
-      }
-      const result = await getVerifiedOpportunityPool()
-      return {
-        cards: result.cards,
-        snapshot_as_of: result.snapshot_as_of,
-        award_ledger: result.award_ledger,
-        awarded_project_count: result.awarded_project_count,
-        notice_suppressed_project_count: result.notice_suppressed_project_count,
-        notice_suppressed_projects: result.notice_suppressed_projects,
-      }
-    }
 
     // 成交价参考 is public snapshot data in both modes; failures leave the page unchanged.
     void getAwardPriceReference()
@@ -348,28 +397,7 @@ export function OpportunityPoolPage() {
         if (!cancelled) setPriceReference(null)
       })
 
-    void loadPool()
-      .then((result) => {
-        if (cancelled) return
-        setCards(result.cards)
-        setAwardLedger(result.award_ledger)
-        setAwardedProjectCount(result.awarded_project_count)
-        setSuppressedProjects(result.notice_suppressed_projects)
-        setSuppressedCount(result.notice_suppressed_project_count)
-        setSnapshotAsOf(result.snapshot_as_of)
-        setError(false)
-      })
-      .catch((cause) => {
-        if (cancelled) return
-        if (isAuthRequiredError(cause)) {
-          navigate('/login', { replace: true })
-          return
-        }
-        setError(true)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+    void loadPoolPage(0, true)
 
     void getRuntimeStatus().then((status) => {
       if (cancelled) return
@@ -381,20 +409,24 @@ export function OpportunityPoolPage() {
     }
   }, [navigate])
 
-  const selectedMarketCodes = useMemo(() => new Set(marketCodesForSelection()), [])
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return cards.filter((card) => {
-      const preMarket = isPreMarketSignal(card.facts.lifecycle_stage, card.recommendation_mode)
-      if (!card.facts.market_code || !selectedMarketCodes.has(card.facts.market_code as never)) return false
-      if (windowFilter === 'OPEN' && (card.recommendation_mode === 'LATE_WINDOW' || preMarket)) return false
-      if (windowFilter === 'PRE_MARKET_SIGNAL' && !preMarket) return false
-      if (windowFilter === 'LATE_WINDOW' && card.recommendation_mode !== 'LATE_WINDOW') return false
-      if (!needle) return true
-      return normalizedSearchText(card).includes(needle)
-    })
-  }, [cards, query, selectedMarketCodes, windowFilter])
+  // Pool filtering/pagination is server-side now (audit P0-2): `cards` holds
+  // exactly the pages fetched under the current market/search/window params.
+  const visible = cards
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 300)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  const filtersReadyRef = useRef(false)
+  useEffect(() => {
+    if (!filtersReadyRef.current) {
+      filtersReadyRef.current = true
+      return
+    }
+    void loadPoolPage(0, true)
+  }, [debouncedQuery, windowFilter, loadPoolPage])
 
   useEffect(() => {
     let cancelled = false
@@ -592,7 +624,7 @@ export function OpportunityPoolPage() {
 
         <div className="mt-3 flex items-center gap-1.5 text-[12px] text-slate-500">
           <Filter className="h-3.5 w-3.5" />
-          当前显示 {visible.length} / {cards.length} 条
+          当前显示 {visible.length} / {poolTotal ?? cards.length} 条
         </div>
       </section>
 
@@ -621,6 +653,20 @@ export function OpportunityPoolPage() {
             : '可以清空搜索词、在顶部切换业务地区或调整窗口筛选。'}
         />
       )}
+
+      {poolTotal !== null && cards.length < poolTotal ? (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            onClick={() => void loadPoolPage(cards.length, false)}
+            disabled={loadingMore}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition hover:border-teal-300 disabled:opacity-60"
+          >
+            {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {loadingMore ? '加载中…' : `加载更多（已显示 ${cards.length} / ${poolTotal}）`}
+          </button>
+        </div>
+      ) : null}
 
       <AwardLedgerSection
         entries={awardLedger}

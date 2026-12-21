@@ -2,6 +2,7 @@ import { verifiedSnapshotUrl } from '@/config/snapshotConfig'
 import type { AwardPriceReference, AwardLedgerEntry, NoticeSuppressedProject, TodayActionCard } from '@/types'
 import type { PublicTodayActionCard, TodayActionsPublicResponse } from '@/types/public'
 import { refreshLegalWindows } from '@/utils/legalWindows'
+import { applyPoolFilters, type PoolPageRequest } from '@/utils/poolFilters'
 import { normalizeProjectNumber } from '@/utils/projectNumber'
 import {
   backfillLocalFollowupSnapshots,
@@ -300,9 +301,10 @@ export function findAwardForProject(
   return entries.find((entry) => normalizeProjectNumber(entry.project_number) === key) ?? null
 }
 
-export async function getVerifiedOpportunityPool(): Promise<{
+export async function getVerifiedOpportunityPool(params?: PoolPageRequest): Promise<{
   snapshot_as_of: string
   total: number
+  pool_total: number
   cards: TodayActionCard[]
   award_ledger: AwardLedgerEntry[]
   awarded_project_count: number
@@ -318,6 +320,10 @@ export async function getVerifiedOpportunityPool(): Promise<{
     .filter((card): card is TodayActionCard => card !== null)
   const followed = hydrateLocalFollowups(rerank(active))
   const personalized = personalizeTrialCards(followed)
+  const filtered = params ? applyPoolFilters(personalized, params) : personalized
+  const poolOffset = params?.offset ?? 0
+  const poolLimit = params?.limit ?? filtered.length
+  const page = filtered.slice(poolOffset, poolOffset + poolLimit)
   return {
     award_ledger: refreshAwardLedger(data.award_ledger, Date.now(), data.working_calendar),
     awarded_project_count: data.awarded_project_count ?? 0,
@@ -326,8 +332,9 @@ export async function getVerifiedOpportunityPool(): Promise<{
       ? data.notice_suppressed_projects.map((item) => ({ ...item }))
       : [],
     snapshot_as_of: data.snapshot_as_of,
-    total: personalized.length,
-    cards: personalized,
+    total: filtered.length,
+    pool_total: filtered.length,
+    cards: page,
   }
 }
 

@@ -21,8 +21,11 @@ assert.match(notice, /系统不会把预计月份换算成具体截止日期/)
 const pool = read('src/pages/OpportunityPoolPage.tsx')
 assert.match(pool, /type WindowFilter = 'ALL' \| 'OPEN' \| 'PRE_MARKET_SIGNAL' \| 'LATE_WINDOW'/)
 assert.match(pool, /const preMarket = isPreMarketSignal\(card\.facts\.lifecycle_stage, card\.recommendation_mode\)/)
-assert.match(pool, /windowFilter === 'OPEN' && \(card\.recommendation_mode === 'LATE_WINDOW' \|\| preMarket\)/)
-assert.match(pool, /windowFilter === 'PRE_MARKET_SIGNAL' && !preMarket/)
+// OPEN/PRE_MARKET/LATE semantics are enforced by the pool pagination layer
+// (api/_poolPagination.js + src/utils/poolFilters.ts mirror, parity-tested);
+// the page forwards its WindowFilter selection as the window query param.
+assert.match(pool, /window: windowFilter/)
+assert.match(read('src/utils/poolFilters.ts'), /window === 'OPEN'/)
 assert.match(pool, /\['PRE_MARKET_SIGNAL', '提前布局'\]/)
 assert.match(pool, /尚未进入正式报名\/投标窗口的采购意向/)
 assert.match(pool, /<PreMarketSignalNotice/)

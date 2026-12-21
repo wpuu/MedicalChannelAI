@@ -10,6 +10,7 @@ import {
   setTodayLimitForUser,
 } from './_todayDisplayPreference.js'
 import { loadVerifiedSnapshot } from './_verifiedSnapshot.js'
+import { paginatePool, parsePoolPagination } from './_poolPagination.js'
 
 const FOLLOWUP_STATUSES = new Set([
   'NEW', 'REVIEWING', 'CONTACTED', 'RELATIONSHIP_VERIFIED', 'PREPARING',
@@ -229,6 +230,13 @@ async function todayRoute(request, response, user) {
     )
     const todayPool = applyTodayAttention(decoratedPool, followups, feedback)
     const cards = todayPool.slice(0, todayLimit)
+    const poolPagination = parsePoolPagination(request.query ?? {})
+    if (poolPagination.error) {
+      return sendJson(response, 400, { error: poolPagination.error })
+    }
+    const poolPage = poolPagination.active
+      ? paginatePool(decoratedPool, poolPagination)
+      : { page: decoratedPool, total: decoratedPool.length }
     return sendJson(response, 200, {
       schema_version: '0.1',
       mode: 'TODAY_ACTIONS',
@@ -251,7 +259,11 @@ async function todayRoute(request, response, user) {
       award_ledger: Array.isArray(snapshot.award_ledger) ? snapshot.award_ledger : [],
       award_price_reference: snapshot.award_price_reference ?? null,
       cards,
-      opportunity_pool: decoratedPool,
+      opportunity_pool: poolPage.page,
+      pool_total: poolPage.total,
+      ...(poolPagination.active
+        ? { pool_limit: poolPagination.limit, pool_offset: poolPagination.offset }
+        : {}),
     })
   } catch (error) {
     console.error('pilot today request failed', { error: error instanceof Error ? error.message : 'UNKNOWN' })

@@ -267,6 +267,9 @@ export interface TodayActionsResponse {
   matched_count: number
   card_count: number
   opportunity_pool_count?: number
+  pool_total?: number
+  pool_limit?: number
+  pool_offset?: number
   model_request_count: number
   coverage_warning: string
   generated_at: string

@@ -473,7 +473,7 @@ export class ApiTodayActionsService implements TodayActionsService {
     return this.requestJson<ServerFollowupState>(`/followup/${encodeURIComponent(id)}`)
   }
 
-  async getTodayActions(_options?: TodayActionsLoadOptions): Promise<TodayActionsResponse> {
+  async getTodayActions(options?: TodayActionsLoadOptions): Promise<TodayActionsResponse> {
     const pending = this.pendingTodayAfterMutation
     this.pendingTodayAfterMutation = null
     if (pending && pending.expiresAt >= Date.now()) {
@@ -481,7 +481,17 @@ export class ApiTodayActionsService implements TodayActionsService {
       return pending.value
     }
 
-    const data = await this.requestJson<TodayActionsPublicResponse>('/today')
+    let todayPath = '/today'
+    if (options?.pool) {
+      const params = new URLSearchParams({ include_pool: '1' })
+      if (options.pool.limit !== undefined) params.set('limit', String(options.pool.limit))
+      if (options.pool.offset !== undefined) params.set('offset', String(options.pool.offset))
+      if (options.pool.markets?.length) params.set('markets', options.pool.markets.join(','))
+      if (options.pool.q) params.set('q', options.pool.q)
+      if (options.pool.window && options.pool.window !== 'ALL') params.set('window', options.pool.window)
+      todayPath = `/today?${params}`
+    }
+    const data = await this.requestJson<TodayActionsPublicResponse>(todayPath)
     const mappedPool = (data.opportunity_pool ?? data.cards).map(mapPublicCard)
     const cards = data.cards.map(mapPublicCard)
     const result: TodayActionsResponse = {
@@ -491,6 +501,9 @@ export class ApiTodayActionsService implements TodayActionsService {
       matched_count: data.matched_count,
       card_count: cards.length,
       opportunity_pool_count: data.opportunity_pool_count ?? mappedPool.length,
+      pool_total: data.pool_total ?? mappedPool.length,
+      pool_limit: data.pool_limit,
+      pool_offset: data.pool_offset,
       model_request_count: data.model_request_count,
       coverage_warning: COVERAGE_WARNING,
       generated_at: data.snapshot_as_of,

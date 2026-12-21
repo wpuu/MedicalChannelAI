@@ -304,6 +304,9 @@ export interface TodayActionsPublicResponse {
   matched_count: number
   card_count: number
   opportunity_pool_count?: number
+  pool_total?: number
+  pool_limit?: number
+  pool_offset?: number
   model_request_count: number
   coverage_warning: 'PARTIAL_OR_SOURCE_SPECIFIC_COVERAGE_MAY_APPLY'
   today_limit?: number

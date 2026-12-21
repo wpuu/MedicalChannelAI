@@ -12,9 +12,10 @@ import {
   persistLocalFollowup,
 } from './localFollowupStore'
 import { personalizeTrialCards } from './localCustomerProfile'
-import type { TodayActionsService } from './TodayActionsService'
+import type { TodayActionsLoadOptions, TodayActionsService } from './TodayActionsService'
 import { loadVerifiedSnapshotPayload } from './verifiedSnapshotClient'
 import { refreshLegalWindows } from '@/utils/legalWindows'
+import { applyPoolFilters } from '@/utils/poolFilters'
 import { refreshAwardLedger } from './verifiedOpportunityPool'
 
 const COVERAGE_WARNING = '当前业务地区 · 公开事实来自证据流水线快照；各地区仍为部分来源覆盖。'
@@ -500,6 +501,7 @@ export class StaticSnapshotTodayActionsService implements TodayActionsService {
       matched_count: data.matched_count,
       card_count: data.card_count,
       opportunity_pool_count: data.opportunity_pool_count ?? mappedPool.length,
+      pool_total: mappedPool.length,
       model_request_count: data.model_request_count,
       coverage_warning: COVERAGE_WARNING,
       generated_at: data.snapshot_as_of,
@@ -516,8 +518,21 @@ export class StaticSnapshotTodayActionsService implements TodayActionsService {
     return this.snapshot
   }
 
-  async getTodayActions(): Promise<TodayActionsResponse> {
-    return structuredClone(this.deriveLocalState(await this.ensureLoaded()))
+  async getTodayActions(options?: TodayActionsLoadOptions): Promise<TodayActionsResponse> {
+    const derived = this.deriveLocalState(await this.ensureLoaded())
+    if (!options?.pool) return structuredClone(derived)
+    // Static mode already holds the full snapshot; apply the same paging
+    // semantics locally (utilities mirror api/_poolPagination.js).
+    const filtered = applyPoolFilters(derived.opportunity_pool ?? [], options.pool)
+    const offset = options.pool.offset ?? 0
+    const limit = options.pool.limit ?? filtered.length
+    return structuredClone({
+      ...derived,
+      opportunity_pool: filtered.slice(offset, offset + limit),
+      pool_total: filtered.length,
+      pool_limit: limit,
+      pool_offset: offset,
+    })
   }
 
   async getOpportunity(id: string): Promise<TodayActionCard | null> {

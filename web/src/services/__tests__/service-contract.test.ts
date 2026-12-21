@@ -97,4 +97,43 @@ describe('public snapshot service contract', () => {
     expect(pool.notice_suppressed_projects).toEqual(fixture.notice_suppressed_projects)
     expect(pool.awarded_project_count).toBe(fixture.awarded_project_count)
   })
+
+  it('API service forwards pool pagination params to the today endpoint', async () => {
+    const urls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        urls.push(String(input))
+        return { ok: true, status: 200, json: async () => structuredClone(fixture) } as Response
+      }),
+    )
+    const service = new ApiTodayActionsService('http://api.test')
+    await service.getTodayActions({
+      hydrateFollowups: false,
+      pool: { limit: 2, offset: 0, markets: ['BJ'], q: 'ct', window: 'OPEN' },
+    })
+    expect(urls).toHaveLength(1)
+    const url = urls[0] ?? ''
+    expect(url).toContain('/today?')
+    expect(url).toContain('include_pool=1')
+    expect(url).toContain('limit=2')
+    expect(url).toContain('offset=0')
+    expect(url).toContain('markets=BJ')
+    expect(url).toContain('window=OPEN')
+  })
+
+  it('static snapshot service applies pool params locally with pool_total', async () => {
+    const service = new StaticSnapshotTodayActionsService('http://static.test/today-actions.public.json')
+    const result = await service.getTodayActions({ pool: { markets: ['BJ'], limit: 10, offset: 0 } })
+    expect(result.pool_total).toBe(1)
+    expect(result.opportunity_pool).toHaveLength(1)
+    expect(result.opportunity_pool?.[0]?.opportunity_id).toBe(fixtureCard.opportunity_id)
+  })
+
+  it('verified pool applies pool params and reports pool_total', async () => {
+    const pool = await getVerifiedOpportunityPool({ markets: ['HL'], limit: 10, offset: 0 })
+    expect(pool.pool_total).toBe(1)
+    expect(pool.cards).toHaveLength(1)
+    expect(pool.cards[0]?.opportunity_id).toBe(fixture.opportunity_pool[1]?.opportunity_id)
+  })
 })

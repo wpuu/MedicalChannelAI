@@ -45,7 +45,9 @@ class TodayLightResponseTests(unittest.TestCase):
         self.assertTrue(PRIVATE_CORE.name.startswith("_"))
         self.assertIn("async function todayRoute(request, response, user)", self.core)
         self.assertIn("opportunity_pool_count: pool.length", self.core)
-        self.assertIn("opportunity_pool: decoratedPool", self.core)
+        self.assertIn("opportunity_pool: poolPage.page", self.core)
+        self.assertIn("pool_total: poolPage.total", self.core)
+        self.assertIn("parsePoolPagination(request.query", self.core)
         self.assertIn("if (route === 'today') return todayRoute(request, response, user)", self.core)
         self.assertIn("if (route === 'followup') return followupRoute(request, response, user)", self.core)
 
@@ -79,10 +81,8 @@ class TodayLightResponseTests(unittest.TestCase):
         self.assertIn("this.primary = new GroundedApiTodayActionsService(this.normalizedBaseUrl)", self.services)
 
     def test_opportunity_pool_keeps_explicit_full_pool_load_profile(self) -> None:
-        self.assertIn(
-            "todayActionsService.getTodayActions({ hydrateFollowups: false })",
-            self.pool_page,
-        )
+        self.assertIn("hydrateFollowups: false,", self.pool_page)
+        self.assertIn("pool: poolParams", self.pool_page)
 
 
 if __name__ == "__main__":
