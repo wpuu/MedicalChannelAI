@@ -4,7 +4,7 @@ let sqlClient = null
 let schemaPromise = null
 
 const PRIVATE_SCHEMA_KEY = 'medicalchannelai-private'
-const PRIVATE_SCHEMA_VERSION = '2026-09-29-product-events-v1'
+const PRIVATE_SCHEMA_VERSION = '2026-09-29-product-events-v2-client-errors'
 const PRIVATE_SCHEMA_LOCK_KEY = 'medicalchannelai-private-schema-migration'
 
 function databaseUrl() {
@@ -169,10 +169,15 @@ const SCHEMA_STATEMENTS = [
     opportunity_id text NULL,
     properties jsonb NOT NULL DEFAULT '{}'::jsonb,
     created_at timestamptz NOT NULL DEFAULT now(),
-    CHECK (event_name IN ('today_viewed', 'opportunity_viewed', 'followup_updated', 'feedback_submitted'))
+    CHECK (event_name IN ('today_viewed', 'opportunity_viewed', 'followup_updated', 'feedback_submitted', 'client_error'))
   )`,
   `CREATE INDEX IF NOT EXISTS private_product_events_user_created_idx
     ON private_product_events (user_id, created_at DESC)`,
+  // Migration for deployments that already created the table at v1: widen
+  // the event_name CHECK in place so pre-existing rows stay valid.
+  `ALTER TABLE private_product_events DROP CONSTRAINT IF EXISTS private_product_events_event_name_check`,
+  `ALTER TABLE private_product_events ADD CONSTRAINT private_product_events_event_name_check
+    CHECK (event_name IN ('today_viewed', 'opportunity_viewed', 'followup_updated', 'feedback_submitted', 'client_error'))`,
 ]
 
 async function schemaVersionCurrent(sql) {

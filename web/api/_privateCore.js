@@ -905,11 +905,14 @@ async function currentFeedback(sql, userId, id) {
 
 
 const PRODUCT_EVENT_NAMES = new Set([
-  'today_viewed', 'opportunity_viewed', 'followup_updated', 'feedback_submitted',
+  'today_viewed', 'opportunity_viewed', 'followup_updated', 'feedback_submitted', 'client_error',
 ])
 const PRODUCT_EVENT_PROPERTY_KEYS = new Set([
   'status', 'value', 'market_code', 'source', 'has_legal_window', 'has_official_notice',
+  'error_name', 'error_message', 'path', 'build',
 ])
+// Per-key string length caps; every other allowlisted key defaults to 64.
+const PRODUCT_EVENT_PROPERTY_LIMITS = { error_message: 200, path: 128, error_name: 64, build: 40 }
 const MAX_PRODUCT_EVENT_BATCH = 20
 
 function sanitizeProductEvent(raw) {
@@ -929,7 +932,7 @@ function sanitizeProductEvent(raw) {
     for (const [key, value] of Object.entries(raw.properties)) {
       if (!PRODUCT_EVENT_PROPERTY_KEYS.has(key)) return null
       if (value === null || typeof value === 'boolean') properties[key] = value
-      else if (typeof value === 'string' && value.length <= 64) properties[key] = value
+      else if (typeof value === 'string' && value.length <= (PRODUCT_EVENT_PROPERTY_LIMITS[key] ?? 64)) properties[key] = value
       else if (typeof value === 'number' && Number.isFinite(value)) properties[key] = value
       else return null
     }

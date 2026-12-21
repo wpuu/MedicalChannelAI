@@ -18,6 +18,7 @@ export const PRODUCT_EVENT_NAMES = [
   'opportunity_viewed',
   'followup_updated',
   'feedback_submitted',
+  'client_error',
 ] as const
 
 export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number]
@@ -44,7 +45,18 @@ const PRODUCT_EVENT_PROPERTY_KEYS = new Set([
   'source',
   'has_legal_window',
   'has_official_notice',
+  'error_name',
+  'error_message',
+  'path',
+  'build',
 ])
+// Mirrors api/_privateCore.js PRODUCT_EVENT_PROPERTY_LIMITS.
+const PRODUCT_EVENT_PROPERTY_LIMITS: Record<string, number> = {
+  error_message: 200,
+  path: 128,
+  error_name: 64,
+  build: 40,
+}
 const MAX_PRODUCT_EVENT_BATCH = 20
 const MAX_PRODUCT_EVENT_QUEUE = 100
 const PRODUCT_EVENT_FLUSH_DELAY_MS = 600
@@ -59,7 +71,7 @@ function sanitizeProductEvent(input: ProductEventInput): QueuedProductEvent | nu
   for (const [key, value] of Object.entries(input.properties ?? {})) {
     if (!PRODUCT_EVENT_PROPERTY_KEYS.has(key)) continue
     if (value === null || typeof value === 'boolean') properties[key] = value
-    else if (typeof value === 'string' && value.length <= 64) properties[key] = value
+    else if (typeof value === 'string' && value.length <= (PRODUCT_EVENT_PROPERTY_LIMITS[key] ?? 64)) properties[key] = value
     else if (typeof value === 'number' && Number.isFinite(value)) properties[key] = value
   }
   return {

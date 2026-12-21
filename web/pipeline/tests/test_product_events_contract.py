@@ -19,6 +19,7 @@ EVENT_NAMES = [
     "opportunity_viewed",
     "followup_updated",
     "feedback_submitted",
+    "client_error",
 ]
 
 
@@ -44,7 +45,11 @@ class ProductEventsContractTests(unittest.TestCase):
         # ensurePrivateSchema short-circuits at the recorded version, so the
         # new table only materializes in existing deployments if the schema
         # version moved. Guard the exact bumped value against accidental revert.
-        self.assertIn("const PRIVATE_SCHEMA_VERSION = '2026-09-29-product-events-v1'", self.db)
+        self.assertIn("const PRIVATE_SCHEMA_VERSION = '2026-09-29-product-events-v2-client-errors'", self.db)
+        # v1 deployments already hold the table with the narrower CHECK, so
+        # the v2 migration must widen it in place.
+        self.assertIn("DROP CONSTRAINT IF EXISTS private_product_events_event_name_check", self.db)
+        self.assertIn("'client_error'", self.db)
 
     def test_events_rewrite_points_at_product_event_route(self) -> None:
         rewrites = {
