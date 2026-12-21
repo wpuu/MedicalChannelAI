@@ -184,3 +184,12 @@
 5. **P0-3 已完成**（`872dccb4`）：引入 vitest 4.1.12（devDependency），3 个服务契约测试钉住 API / 静态快照 / verified-pool 三链对同一夹具的字段映射一致性（`official_notices`、`legal_windows`、`notice_suppressed_*`、`award_ledger`），冻结时间于快照时代保证确定性；接入 `run-prebuild.mjs`（`--omit=dev` 环境打印 SKIP 不拦截，full CI 的 `npm run build` 为门禁）。首轮运行即证伪一处疑似丢字段（实为静态链 rerank 改变卡片顺序，测试改为按 id 定位）。
 6. **验证**：Node 24（CI 同版本）下 `npm run build` PASS——909 Python 测试 + 3 vitest + 全部 prebuild check + tsc + vite（主 bundle 363 KB / gzip 117 KB，懒加载分片正常）。本机 Node 20 会因 `main` 新增 `check-runtime-status.mjs` 直接 import `.ts`（依赖 Node ≥22 类型剥离）而失败，属预存环境差异，非本次引入。
 7. **其余 P1/P2 结论不变**（双执行路径、god 文件——合并后 `collector_runtime.py` 已达 1,965 行、CI 结构、分支治理）。另注意：PR #77（`fix/pr74-evidence-boundaries-20261003`，137 文件 +32k 行）是基于本支内容的大分叉草案，与本支在 types/services 上必然冲突，其去留需 owner 先决，本支不主动合入。
+
+---
+
+## 9. P0-4 地基已落地（埋点），聚合与错误上报待续
+
+- 后端：`private_product_events` 表（schema 版本已升至 `2026-09-29-product-events-v1`——注意 `ensurePrivateSchema` 有版本门禁，不升版本存量库不会建新表）；`POST /api/events`（`route=product-event`）批量接收（≤20/批），事件名与属性键双白名单、属性仅存原语 ≤64 字符、`opportunity_id` 限 `[A-Za-z0-9:_-]{1,128}`，DB 层另有 CHECK 约束兜底。
+- 前端：`src/services/productEvents.ts` 队列 + 600ms 防抖批刷 + `sendBeacon`/`keepalive fetch` 双通道 + pagehide 刷新；失败静默丢弃。埋点四点：`today_viewed`（TodayPage 首挂载）、`opportunity_viewed`（详情页，带 market_code/有无法定窗口/有无官方通知布尔）、`followup_updated`（Pilot 服务更新跟进后）、`feedback_submitted`（推荐反馈保存后）。仅 API（pilot）模式上报，静态演示模式不报。
+- 三方白名单（DB CHECK / 服务端 / 客户端）由 `test_product_events_contract.py` 钉住同步；客户端批处理/脱敏/静默失败由 vitest 覆盖（`productEvents.test.ts`，前端测试总数 6）。
+- 未做：事件聚合视图/运营摘要脚本（数据已落库，下一步）、前端错误上报（脱敏接入）、静态演示模式行为统计。G1/G2 决策下一步应先补聚合（见交接会话 6 的候选方向）。

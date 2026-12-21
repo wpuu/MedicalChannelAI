@@ -272,3 +272,12 @@ cd .. && npm run build                                                 # prebuil
 - **P0-3**（`872dccb4`）：vitest 4.1.12 + `src/services/__tests__/service-contract.test.ts`（3 测试：三链映射 parity，冻结 2026-09-29T10:00+08:00，夹具取自真实快照的通知卡+窗口卡）；接入 run-prebuild（--omit=dev 时 SKIP 打印，full CI 门禁）；package script `test:frontend`。
 - **验证基线（新）**：Python 909 OK；vitest 3 OK；tsc 0 错误；Node 24 下 `npm run build` PASS（主 bundle 363KB/gzip 117KB）。注意 Node 20 本地会因 main 的 `check-runtime-status.mjs` 直 import `.ts` 失败（CI Node 24 无碍，属预存环境差）。
 - **剩余（未动）**：P0-2 快照分片 + Pool 分页（扩市场前）；P0-4 埋点/错误上报/运营摘要；P1 双通道 manifest、区域 job 25min 贴边、分支治理、PR #77/#75/#76/#78 去留、PROJECT 更正保卡决议。查看下文 §6 会话 4 审计报告的执行顺序表。
+
+---
+
+## 会话 6 · P0-4 产品埋点地基（2026-09-29）
+
+- **后端**：`_privateDb.js` SCHEMA_STATEMENTS 新增 `private_product_events`（user/org/event_name CHECK 四值/opportunity_id/properties jsonb + user_created 索引），**schema 版本升至 `2026-09-29-product-events-v1`**（有版本门禁，不升存量库不建表——此坑已由契约测试钉住）；`_privateCore.js` 新增 `productEventRoute`（POST、≤20/批、事件名+属性键双白名单、属性原语≤64、opportunity_id 正则、写前 `ensurePrivateSchema()`）并注册 dispatch `route=product-event`；`vercel.json` 新增 `/api/events` rewrite。
+- **前端**：新增 `src/services/productEvents.ts`（队列/600ms 防抖/sendBeacon→keepalive fetch/pagehide 刷新/失败静默/仅 isApiMode 上报/未知属性键客户端剥离）；埋点接入 TodayPage（today_viewed，ref 防重）、OpportunityDetailPage（opportunity_viewed 带 market_code 与两布尔）、`services/index.ts` Pilot.updateFollowup 后（followup_updated 带 status）、`recommendationFeedbackApi.saveRecommendationFeedback` 成功后（feedback_submitted 带 value）。
+- **测试**：`test_product_events_contract.py`（4，三方白名单同步钉）+ `productEvents.test.ts`（3，批处理/脱敏/静默失败）；Python 总数 909→913，前端 vitest 3→6。Node 24 `npm run build` PASS。
+- **未做（候选下一步）**：运营聚合摘要（事件漏斗/新鲜度，数据已在库）、前端错误上报；P0-2 分片/Pool 分页；P1 双通道 manifest。用户要求此后每次汇报给 2–4 个当次最佳推进方向供其选择。
